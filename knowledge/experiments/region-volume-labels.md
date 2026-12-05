@@ -50,6 +50,20 @@ Subjects: E2 training subjects only (GU008, IXI028, NC013, then GU016). No valid
 
 **E2 inherits the deficit (same day, E2 validation).** On the ten MultiAxial validation subjects, the left/right gray-matter volume ratio (split at the median x of the brain) was 1.05 in the MultiAxial reference, 0.94 in charm's labels and 0.93 in E2's predictions; E1, trained on the reference labels, gave 1.01. On the six IXI validation subjects charm and E2 were symmetric (0.98–1.04). Against the reference, gray-matter Dice was lower on the left than on the right for charm (0.755 / 0.806) and E2 (0.762 / 0.814), and less so for E1 (0.844 / 0.883). E1's higher Dice partly reflects training on the reference; the volume ratio is the more neutral sign. The worst case was GU033 (ratio 0.80 charm, 0.83 E2, 0.98 E1, 1.07 reference). E2's overall validation Dice of 0.914 is scored against charm labels and cannot show this.
 
+## Training labels (same day)
+
+`tools/nnunet_prep/prepare_regions.py` builds tissue + region labels for E2 train/validation subjects: E2 tissues, the 34 DK40 cortical regions without hemisphere (labels 6–39; nnU-Net mirrors left and right), 4 = other gray matter (cerebellum, deep gray matter, brainstem by charm's `labeling.nii.gz`), and 40 = ignore for gray matter that the surfaces do not reach. Version 2 (`tms-data/region_labels_v2_20261205/`): 32 subjects (27 train, 5 validation), 4–7 s each, all 34 regions in every subject, 4–8 mL ignore. The laptop's 27 MultiAxial charm folders had been deleted locally but survived in the Drive backup `out.zip` (17.2 GB, 2026-11-05); their surfaces, `labeling.nii.gz` and T1 were extracted to `tms-data/charm_laptop_MA/m2m_from_out_zip/`. Version 3 (`tms-data/region_labels_v3_20261205/`, same rules): **59 subjects** (48 train, 11 validation; 45 MultiAxial, 14 IXI), all 34 regions in each, 4–8 mL ignore. The remaining 24 (15 IXI, 9 MultiAxial) were run by K2; their full charm folders are requested.
+
+Three attempts to correct the MultiAxial left-hemisphere deficit in the labels did not isolate it:
+
+| Attempt | Result |
+| --- | --- |
+| Replace MultiAxial brain tissues with the reference (version 1) | Left/right ratio 0.95 → 1.09, but a median 285 mL changed per subject: mostly the reference's different gray-matter convention, which would give the model two conventions |
+| Ignore thick charm–reference disagreements | 66–205 mL ignored per subject in both hemispheres; the disagreement is widespread, not lesion-bound |
+| Ignore disagreements within 10 mm of thick dark reference CSF | The "lesion" mask took 121–473 mL, including ventricles and atrophy-widened sulci, so most disagreement still qualified |
+
+A correction needs lesion masks, which MultiAxial does not release. Version 2 therefore keeps E2's tissues and the deficit; the deficit stays a known limitation.
+
 ## Implications (proposals, not decisions)
 
 - Generating labels is cheap: all 83 E2 subjects would take about 10 minutes once their charm surfaces are available.

@@ -30,15 +30,15 @@ LAYERS = ("white", "central", "pial")
 MAX_MM = 3.0
 
 
-def label_volume(gm, affine, points, codes, max_mm=MAX_MM):
-    """Code of the nearest surface point (world mm) for each voxel in `gm`; OTHER_GM beyond `max_mm`."""
+def label_volume(gm, affine, points, codes, max_mm=MAX_MM, far=OTHER_GM):
+    """Code of the nearest surface point (world mm) for each voxel in `gm`; `far` beyond `max_mm`."""
     out = np.zeros(gm.shape, np.uint16)
     ijk = np.argwhere(gm)
     if not len(ijk):
         return out
     bound = np.nextafter(max_mm, np.inf)  # cKDTree's bound is strict; include voxels exactly max_mm away
     distance, nearest = cKDTree(points).query(nib.affines.apply_affine(affine, ijk), distance_upper_bound=bound)
-    values = np.full(len(ijk), OTHER_GM, np.uint16)
+    values = np.full(len(ijk), far, np.uint16)
     close = np.isfinite(distance)
     values[close] = codes[nearest[close]]
     out[tuple(ijk.T)] = values
@@ -91,8 +91,8 @@ def summarize(labels, affine, table):
     return rows
 
 
-def qc_figure(m2m, labels, table, path, focus_code):
-    """Three slices through the centre of `focus_code`, cropped to the gray matter."""
+def qc_figure(m2m, labels, table, path, focus_code, left_only=False):
+    """Three slices through the centre of `focus_code` (its left half with `left_only`), cropped to the brain."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -106,8 +106,10 @@ def qc_figure(m2m, labels, table, path, focus_code):
     for code, (_, rgb) in table.items():
         lut[code] = [*np.asarray(rgb) / 255.0, 0.85]
     focus = np.argwhere(lab == focus_code)
-    centre = focus.mean(axis=0).round().astype(int) if len(focus) else np.array(lab.shape) // 2
     brain = np.argwhere(lab > 0)
+    if left_only and len(focus):  # RAS array: the left hemisphere has the lower first index
+        focus = focus[focus[:, 0] < np.median(brain[:, 0])]
+    centre = focus.mean(axis=0).round().astype(int) if len(focus) else np.array(lab.shape) // 2
     lo = np.maximum(brain.min(axis=0) - 6, 0)
     hi = np.minimum(brain.max(axis=0) + 6, np.array(lab.shape) - 1)
     views = [("Sagittal", np.s_[centre[0], lo[1]:hi[1], lo[2]:hi[2]]),

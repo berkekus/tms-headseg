@@ -27,6 +27,12 @@ class LabelVolumeTest(unittest.TestCase):
         self.assertEqual(labels[10, 3, 3], vl.OTHER_GM)  # 5 mm from both points
         self.assertEqual(labels[0, 0, 0], 0)             # not gray matter
 
+    def test_far_voxels_can_take_their_own_value(self):
+        labels = vl.label_volume(self.gm, self.affine, self.points, self.codes, max_mm=1, far=999)
+        self.assertEqual(labels[4, 3, 3], 1001)
+        self.assertEqual(labels[9, 3, 3], vl.OTHER_GM)  # near an unlabeled vertex, not far
+        self.assertEqual(labels[12, 3, 3], 999)         # 3 mm from the nearest point
+
     def test_world_coordinates_follow_the_affine(self):
         affine = np.diag([2.0, 1.0, 1.0, 1.0])           # 2 mm voxels along x
         labels = vl.label_volume(self.gm, affine, np.array([[8.0, 3, 3]]), np.array([2001], np.uint16), max_mm=1)

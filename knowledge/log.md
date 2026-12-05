@@ -3,6 +3,7 @@
 ## 2026-12-05
 
 - **Region volume labels (feasibility)**: Added `tools/brain_regions/volume_labels.py` on branch `feat/k1-region-labels`. It moves charm's DK40 surface regions to gray-matter voxels; four E2 training subjects took 5–7 s each and gave 68 compact regions. charm's left cortex is thinner than the right in all 18 local MultiAxial runs, likely from left-hemisphere stroke lesions. E2 inherits it: on ten MultiAxial validation subjects the left/right gray-matter ratio is 0.93 for E2, 0.94 for charm, 1.01 for E1 and 1.05 for the reference. [EXP-011](experiments/region-volume-labels.md).
+- **Tissue + region training labels**: Added `tools/nnunet_prep/prepare_regions.py`; version 2 labels for 32 local E2 train/validation subjects (E2 tissues, 34 DK40 regions without hemisphere, ignore = 40). Three ways to correct the MultiAxial deficit in labels failed to isolate lesions; it remains a limitation. The laptop's 27 subjects were recovered from the Drive backup `out.zip`; version 3 has 59 subjects (48 train, 11 validation). The remaining 24 need K2's full charm folders. [EXP-011](experiments/region-volume-labels.md).
 
 ## 2026-11-19
 
