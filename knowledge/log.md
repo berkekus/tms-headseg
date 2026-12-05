@@ -1,5 +1,9 @@
 # Knowledge Update Log
 
+## 2026-12-05
+
+- **Region volume labels (feasibility)**: Added `tools/brain_regions/volume_labels.py` on branch `feat/k1-region-labels`. It moves charm's DK40 surface regions to gray-matter voxels; four E2 training subjects took 5–7 s each and gave 68 compact regions. charm's left cortex is thinner than the right in all 18 local MultiAxial runs, likely from left-hemisphere stroke lesions. E2 inherits it: on ten MultiAxial validation subjects the left/right gray-matter ratio is 0.93 for E2, 0.94 for charm, 1.01 for E1 and 1.05 for the reference. [EXP-011](experiments/region-volume-labels.md).
+
 ## 2026-11-19
 
 - **Full-detail surface defaults**: Set both workspaces' segmentation display defaults to 1 voxel and smoothing 0.50, including Physician reopening without a saved view. Explicit saved choices remain preserved. 116 GUI tests and native existing-E2 3D checks passed; no input changes, new inference or E3 test resume. [Evidence](experiments/workbench-surface-defaults.md).

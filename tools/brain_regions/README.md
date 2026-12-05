@@ -38,6 +38,16 @@ On NC023 (charm 4.6 surfaces, 245,762 vertices per hemisphere), mapping DK40 to 
 - The accuracy of the regions depends on charm's spherical registration. Large lesions or thick slices can shift region borders.
 - Workbench draws regions on charm's pial surface, which lies on the gray matter surface. While regions show, the gray matter surface is hidden to avoid overlap.
 
+## Regions as a volume (feasibility, EXP-011)
+
+`volume_labels.py` turns the surface regions into a label image, as training labels for a model that would predict regions directly from the MRI. Each gray-matter voxel of charm's `final_tissues` takes the region of the nearest point on the white, central or pial surface (both hemispheres). Voxels more than 3 mm from the cortex, or nearest the medial wall, become "other gray matter".
+
+```bash
+python tools/brain_regions/volume_labels.py m2m_SUBJECT --out OUTSIDE_GIT_FOLDER [--atlas DK40]
+```
+
+Codes: 0 not gray matter, 1 other gray matter, 1001+ left regions, 2001+ right regions (atlas index + 1). It writes the label image, a JSON with each region's volume and connected parts, and a three-slice check figure. It took 5–7 s per subject. In MultiAxial stroke cases charm's left cortex is thin, so those labels are unreliable; see [EXP-011](../../knowledge/experiments/region-volume-labels.md).
+
 ## Tests
 
 ```bash
