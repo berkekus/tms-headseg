@@ -85,6 +85,18 @@ class WorkspaceTests(unittest.TestCase):
         technical.save_workstation_setup()
         self.assertEqual(self.store.setup(self.physician), {"experiment": "E2"})
 
+    def test_e4_is_technical_only_and_cannot_replace_physician_model(self):
+        self.store.save_setup(self.technical, {"experiment": "E2"})
+        with self.assertRaisesRegex(ValueError, "Technical"):
+            self.store.save_setup(self.technical, {"experiment": "E4"})
+        self.assertEqual(self.store.setup(self.physician), {"experiment": "E2"})
+        technical = Window(self.store, self.technical)
+        self.addCleanup(technical.close)
+        technical.inference.experiment.setCurrentText("E4")
+        self.assertFalse(technical.inference.save_workstation_button.isEnabled())
+        with self.assertRaisesRegex(ValueError, "Technical"):
+            technical.validate_physician_setup({"experiment": "E4", "models": {}})
+
     def test_physician_save_excludes_technical_e3_path(self):
         technical = Window(self.store, self.technical)
         self.addCleanup(technical.close)

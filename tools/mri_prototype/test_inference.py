@@ -135,6 +135,23 @@ print('new prediction complete',flush=True)
         with self.assertRaisesRegex(ValueError, "known millimetre"):
             self.job(experiment="E3", assume_mm=True).validate()
 
+    def test_e4_has_explicit_command_requires_mm_and_is_technical_only(self):
+        job = self.job(experiment="E4")
+        command = job.command()
+        self.assertEqual(command[command.index("--experiment") + 1], "E4")
+        job.validate()
+        from inference_panel import InferencePanel
+        technical, physician = InferencePanel(), InferencePanel(technical=False)
+        self.addCleanup(technical.close)
+        self.addCleanup(physician.close)
+        self.assertGreaterEqual(technical.experiment.findText("E4"), 0)
+        self.assertEqual(physician.experiment.findText("E4"), -1)
+        technical.experiment.setCurrentText("E4")
+        self.assertIn("Technical Team only", technical.status.text())
+        self.save(self.mri, units="unknown")
+        with self.assertRaisesRegex(ValueError, "known millimetre"):
+            self.job(experiment="E4", assume_mm=True).validate()
+
     def test_e3_switch_and_local_settings_preserve_independent_model_paths(self):
         from inference_panel import InferencePanel
         panel = InferencePanel()

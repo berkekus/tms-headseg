@@ -2,6 +2,7 @@
 
 Three sources open here: a SimNIBS m2m folder, an exported project model, and an E1 prediction.
 Their label numbers mean different tissues, so head and brain surfaces are found by role.
+An E4 prediction opens like E2 (tissues 0–5); its cortical regions sit next to it and color 3D view.
 """
 
 from dataclasses import dataclass
@@ -23,6 +24,9 @@ from headmodel.verify_model import verify_model
 E1_TISSUES = {label: (name, tuple(bytes.fromhex(COLORS[label][1:])))
               for label, name in enumerate(("Background", "Skin", "Skull", "CSF", "Gray matter", "White matter"))
               if label}
+
+# E4 run folders (tools/e1_training/demo.py): regions on the prediction grid, and their names.
+REGION_LABELS, REGION_NAMES = "prediction_regions.nii.gz", "region_labels.json"
 
 DEFAULT_SURFACE_STEP = 1
 DEFAULT_SURFACE_SMOOTHING = 0.5
@@ -60,6 +64,7 @@ class HeadModel:
     export_source: tuple | None = None
     surface_step: int | None = None
     surface_smoothing: float = 0.0
+    regions_source: tuple | None = None   # (region labels, region names) of an E4 prediction
 
 
 def read_lut(path):
@@ -249,7 +254,40 @@ def load_e1_model(mri_path, prediction_path, assume_mm=False, surface_step=DEFAU
     # K3 export reads both files under the coordinate contract, which needs units stated in the headers.
     export = None if assumed else (Path(mri_path), Path(prediction_path), "project")
     return HeadModel(path.parent, volume, labels, None, surfaces, E1_TISSUES.copy(), None, "e1", note, assumed,
-                     export_source=export, surface_step=surface_step, surface_smoothing=surface_smoothing)
+                     export_source=export, surface_step=surface_step, surface_smoothing=surface_smoothing,
+                     regions_source=find_region_labels(prediction_path))
+
+
+def find_region_labels(prediction_path):
+    """(region labels, names) next to an E4 prediction, or None."""
+    folder = Path(prediction_path).parent
+    labels, names = folder / REGION_LABELS, folder / REGION_NAMES
+    return (labels, names) if labels.is_file() and names.is_file() else None
+
+
+def load_predicted_regions(model):
+    """DK40 regions on the predicted brain surface of an E4 result (tools/brain_regions/volume_regions.py),
+    smoothed like its tissue surfaces."""
+    import nibabel as nib
+    from brain_regions import volume_regions
+    if model.regions_source is None:
+        raise ValueError("This result has no predicted brain regions; run E4 to create them.")
+    labels_path, names_path = model.regions_source
+    image = nib.load(str(labels_path))
+    if image.shape != model.volume.source_shape or not np.allclose(image.affine, model.volume.source_affine, rtol=0, atol=1e-4):
+        raise ValueError("Region labels must match the MRI source grid; no registration is applied.")
+    values = np.asarray(image.dataobj)
+    if not np.all(values == np.round(values)) or values.min() < 0:
+        raise ValueError("Region labels must be non-negative integers.")
+    regions = volume_regions.regions_from_labels(values.astype(np.int64), image.affine,
+                                                 volume_regions.read_label_names(names_path),
+                                                 step=model.surface_step or 1)
+    if model.surface_smoothing > 0:
+        for hemi in regions.hemispheres:
+            smoothed = smooth_display_surface(Surface(0, hemi.points, hemi.triangles), image.affine,
+                                              model.surface_smoothing)
+            hemi.points = np.asarray(smoothed.points, float)
+    return regions
 
 
 def tissue_for_surface(tag, kind="simnibs"):

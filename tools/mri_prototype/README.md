@@ -1,6 +1,6 @@
 # MRI Workbench prototype
 
-A local PySide6 desktop tool for inspecting NIfTI MRI, reopening SimNIBS head models and exported project models, displaying E1/E2/E3 predictions, viewing tissue surfaces in 3D, exporting a model, and launching installed CHARM. E3 inference is available to Technical Team only. It imports the `tools/charm_gui` window and runner and the `tools/headmodel` geometry package, and reuses `tools/e1_training/surface_view.py` for display geometry; keep those sibling folders together.
+A local PySide6 desktop tool for inspecting NIfTI MRI, reopening SimNIBS head models and exported project models, displaying E1/E2/E3/E4 predictions, viewing tissue surfaces in 3D, exporting a model, and launching installed CHARM. E3 and E4 inference are available to Technical Team only; E4 results also color brain regions in 3D without charm. It imports the `tools/charm_gui` window and runner and the `tools/headmodel` geometry package, and reuses `tools/e1_training/surface_view.py` for display geometry; keep those sibling folders together.
 
 ## Run
 

@@ -623,9 +623,18 @@ class MeshView(QWidget):
         except ImportError:
             self.set_region_controls(False, "Brain regions are unavailable: tools/brain_regions is missing.")
             return
-        if model.kind != "simnibs":
-            self.set_region_controls(False, "Brain regions need charm's cortical surfaces. AI segmentations and "
-                                            "exported models do not have them yet.")
+        if model.kind == "e1" and getattr(model, "regions_source", None) is not None:
+            for index in range(self.region_atlas.count()):
+                value = self.region_atlas.itemData(index)
+                if value:
+                    item = self.region_atlas.model().item(index)
+                    item.setEnabled(value == "DK40")
+                    item.setToolTip("" if value == "DK40" else "E4 predicts DK40 regions only.")
+            self.set_region_controls(True, "Choose DK40 to color the regions E4 predicted, then click the cortex "
+                                           "to name a region. Technical preview; not validated against anatomy.")
+        elif model.kind != "simnibs":
+            self.set_region_controls(False, "Brain regions need charm's cortical surfaces or an E4 result. Other AI "
+                                            "segmentations and exported models do not have them.")
         elif not regions.has_cortex(model.directory):
             self.set_region_controls(False, "This model folder has no charm cortical surfaces (surfaces/*.pial.gii).")
         else:
@@ -677,8 +686,13 @@ class MeshView(QWidget):
                 self.restore_brain = brain  # the pial layer sits on the gray matter surface; avoid overlap
                 self.checks[brain].setChecked(False)
             count = len(regions.regions())
-            self.region_hint.setText(f"{regions.atlas} on charm's pial surface · {count} regions, left and right "
-                                     "listed separately. Gray marks the medial wall, which is not cortex.")
+            if regions.surface == "pial":
+                self.region_hint.setText(f"{regions.atlas} on charm's pial surface · {count} regions, left and right "
+                                         "listed separately. Gray marks the medial wall, which is not cortex.")
+            else:
+                self.region_hint.setText(f"{regions.atlas} regions predicted by E4 on the {regions.surface} · {count} "
+                                         "regions; left and right split at the brain's symmetry plane. Gray: not "
+                                         "cortex (cerebellum, cut midline). Technical preview; not validated against anatomy.")
         self.region_list.blockSignals(False)
         self.set_region_controls(self.regions_supported)
         self.refresh_regions()

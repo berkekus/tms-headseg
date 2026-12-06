@@ -19,7 +19,7 @@ from app import Window as LauncherWindow
 
 from viewer import SlicePanel, label_color
 from volume import load_labels, load_volume
-from model import load_e1_model, load_model
+from model import load_e1_model, load_model, load_predicted_regions
 from mesh_viewer import MeshView, configure_surface_format
 from inference_panel import InferencePanel
 from inference_runner import validate_model_files, validate_output_folder
@@ -428,7 +428,7 @@ class Window(LauncherWindow):
             "Open an MRI, move through its slices, and add a saved tissue overlay.",
             "Optional SimNIBS CHARM reconstruction and batch monitoring. Not needed to view an MRI or use our AI model.",
             "Rotate the loaded result and show or hide its tissues and MRI planes.",
-            "Generate a new segmentation with a trained model; E3 is Technical Team only. This is not model training.",
+            "Generate a new segmentation with a trained model; E3 and E4 are Technical Team only. This is not model training.",
         )):
             self.tabs.setTabToolTip(index, help_text)
         self.inference.busy_changed.connect(self.update_controls)
@@ -499,8 +499,8 @@ class Window(LauncherWindow):
 
     def validate_physician_setup(self, setup):
         experiment = setup.get("experiment")
-        if experiment == "E3":
-            raise ValueError("E3 is Technical Team only. Keep E1 or E2 for Physician workspace.")
+        if experiment in ("E3", "E4"):
+            raise ValueError(f"{experiment} is Technical Team only. Keep E1 or E2 for Physician workspace.")
         models = setup.get("models")
         if experiment not in ("E1", "E2") or not isinstance(models, dict):
             raise ValueError("Choose a segmentation model version.")
@@ -693,8 +693,21 @@ class Window(LauncherWindow):
                       activity="Updating 3D surface detail and smoothing")
 
     def change_regions(self, atlas):
-        """Color charm's cortex with an atlas, computed in the background; an empty atlas removes it."""
+        """Color charm's cortex with an atlas, or an E4 result's predicted regions, computed in the background;
+        an empty atlas removes it."""
         model = self.head_model
+        if atlas and model is not None and model.kind == "e1" and model.regions_source is not None and atlas == "DK40":
+            def shown(regions):
+                self.mesh_view.set_regions(regions)
+                self.feedback.setText(f"Brain regions · E4 prediction · {len(regions.regions())} regions on the predicted "
+                                      "brain surface. Click the cortex to name a region.")
+            self.feedback.setText("Building the predicted brain regions…")
+            self.run_task(lambda: load_predicted_regions(model), shown,
+                          error_title="Brain regions could not be colored",
+                          recovery="Check that the E4 result folder still has prediction_regions.nii.gz and "
+                                   "region_labels.json, then choose DK40 again.",
+                          activity="Coloring brain regions")
+            return
         if not atlas or model is None or model.kind != "simnibs":
             self.mesh_view.set_regions(None)
             return

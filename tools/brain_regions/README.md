@@ -40,7 +40,7 @@ On NC023 (charm 4.6 surfaces, 245,762 vertices per hemisphere), mapping DK40 to 
 python tools/brain_regions/volume_regions.py prediction.nii.gz dataset.json
 ```
 
-Measured 2026-12-06 on the 16 E4 validation predictions (K1 desktop): 0.9–1.7 s per subject; the plane put 99.51% of reference region voxels on the side charm's surfaces give (lowest 99.05%); colored surface vertices agreed with the nearest reference region in 89.6% and with its side in 97.9% (vertices on the cut midline face lower this). Workbench does not call it yet.
+Measured 2026-12-06 on the 16 E4 validation predictions (K1 desktop): 0.9–1.7 s per subject; the plane put 99.51% of reference region voxels on the side charm's surfaces give (lowest 99.05%); colored surface vertices agreed with the nearest reference region in 89.6% and with its side in 97.9% (vertices on the cut midline face lower this). Disconnected brain pieces smaller than 5% of a hemisphere's largest piece are dropped. MRI Workbench uses it for E4 results (**3D view → Brain regions → DK40**; see [INFERENCE.md](../mri_prototype/INFERENCE.md)).
 
 ## Limits
 

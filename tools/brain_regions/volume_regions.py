@@ -23,8 +23,11 @@ from scipy.ndimage import gaussian_filter, map_coordinates
 from scipy.optimize import minimize
 from scipy.spatial import cKDTree
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import regions as rg  # noqa: E402
+try:  # as brain_regions.volume_regions (Workbench): share regions' classes and constants
+    from . import regions as rg
+except ImportError:  # as a script or from this folder's tests
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import regions as rg  # noqa: E402
 
 REGION_PREFIX = "ctx_"
 ATLAS = "DK40"
@@ -33,6 +36,7 @@ GRAY_MATTER = 4
 NEAREST_MM = 3.0         # a surface vertex farther than this from any gray matter stays unlabeled
 PLANE_SAMPLE = 30_000    # brain points used to fit the symmetry plane
 GRID_MM = 2.0
+MIN_PART = 0.05          # drop disconnected brain pieces smaller than this share of the largest piece
 
 
 def read_label_names(dataset_json):
@@ -98,6 +102,16 @@ def right_side(points, normal, offset):
     return np.asarray(points) @ normal > offset
 
 
+def main_parts(mask, keep=MIN_PART):
+    """The mask without connected parts smaller than `keep` of its largest part (stray voxels)."""
+    from scipy.ndimage import label
+    parts, count = label(mask)
+    if count < 2:
+        return mask
+    sizes = np.bincount(parts.ravel())[1:]
+    return np.isin(parts, 1 + np.flatnonzero(sizes >= keep * sizes.max()))
+
+
 def hemisphere_surface(mask, affine, step=1):
     """Outer surface of a voxel mask in world coordinates (marching cubes on the cropped mask)."""
     from skimage.measure import marching_cubes
@@ -132,6 +146,7 @@ def regions_from_labels(labels, affine, names, step=1, nearest_mm=NEAREST_MM):
         mask = side == code
         if not mask.any():
             raise ValueError(f"No brain voxels on the {rg.HEMISPHERE_NAMES[hemi].lower()} side.")
+        mask = main_parts(mask)
         points, triangles = hemisphere_surface(mask, affine, step)
         gm = np.argwhere(mask & np.isin(labels, gray))
         vertex_labels = np.full(len(points), rg.UNKNOWN, np.int64)

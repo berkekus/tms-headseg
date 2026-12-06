@@ -1,4 +1,6 @@
-"""Desktop controls for a fresh E1/E2/E3 inference job and live local logs."""
+"""Desktop controls for a fresh E1/E2/E3/E4 inference job and live local logs.
+
+E3 and E4 are Technical Team experiments; only E1 and E2 can be saved for the Physician workspace."""
 
 from datetime import datetime, timezone
 import json
@@ -21,6 +23,9 @@ from time_estimates import duration, prediction_progress
 from visual_theme import bind_disclosure, compact_action, compact_choice
 
 
+TECHNICAL_ONLY = ("E3", "E4")
+
+
 class InferencePanel(QWidget):
     busy_changed = Signal()
     completed = Signal(object)
@@ -28,7 +33,7 @@ class InferencePanel(QWidget):
 
     def __init__(self, *, technical=True):
         super().__init__()
-        self.experiments = ("E1", "E2", "E3") if technical else ("E1", "E2")
+        self.experiments = ("E1", "E2", *TECHNICAL_ONLY) if technical else ("E1", "E2")
         self.runner = None
         self.error = ""
         self.available = True
@@ -157,7 +162,7 @@ class InferencePanel(QWidget):
         e2 = Path.home() / "Downloads/E2_L4_001/Dataset002_E2Charm/nnUNetTrainer_E2Preliminary__nnUNetPlans__3d_fullres"
         self.model_paths = {"E1": self.model.text(), "E2": str(e2) if (e2 / "fold_0/checkpoint_final.pth").is_file() else ""}
         if technical:
-            self.model_paths["E3"] = ""
+            self.model_paths.update(dict.fromkeys(TECHNICAL_ONLY, ""))
         self.selected_experiment = "E1"
         self.experiment.currentTextChanged.connect(self.change_experiment)
 
@@ -169,8 +174,10 @@ class InferencePanel(QWidget):
         self.run_button.setText(f"{label} {experiment} segmentation")
         self.assume_mm.setEnabled(experiment == "E1")
         if self.workstation_output is not None:
-            self.save_workstation_button.setEnabled(experiment != "E3")
-        restriction = " Technical Team only; the Physician model stays unchanged." if experiment == "E3" else ""
+            self.save_workstation_button.setEnabled(experiment not in TECHNICAL_ONLY)
+        restriction = " Technical Team only; the Physician model stays unchanged." if experiment in TECHNICAL_ONLY else ""
+        if experiment == "E4":
+            restriction += " E4 also predicts cortical regions for 3D view → Brain regions."
         self.status.setText(f"{experiment} selected. Choose your MRI, then click {label} {experiment} segmentation." + restriction)
 
     def restore_local_defaults(self, path=None):
@@ -237,8 +244,8 @@ class InferencePanel(QWidget):
         note.setWordWrap(True)
         self.setup_form.addRow(note)
         self.save_workstation_button = QPushButton("Save for Physician workspace")
-        self.save_workstation_button.setEnabled(self.experiment.currentText() != "E3")
-        self.save_workstation_button.setToolTip("E1/E2 can be saved for physicians. E3 is a Technical Team experiment only.")
+        self.save_workstation_button.setEnabled(self.experiment.currentText() not in TECHNICAL_ONLY)
+        self.save_workstation_button.setToolTip("E1/E2 can be saved for physicians. E3 and E4 are Technical Team experiments only.")
         self.save_workstation_button.setObjectName("primary")
         compact_action(self.save_workstation_button)
         self.save_workstation_button.clicked.connect(save)

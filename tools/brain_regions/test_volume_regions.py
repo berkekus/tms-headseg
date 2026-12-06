@@ -96,6 +96,15 @@ class SurfaceTests(unittest.TestCase):
         for hemi in result.hemispheres:
             self.assertGreater((hemi.labels == rg.UNKNOWN).mean(), 0.95)
 
+    def test_stray_brain_voxels_add_no_surface(self):
+        labels, affine, _ = tilted_brain()
+        clean = vr.regions_from_labels(labels, affine, NAMES)
+        labels[2:4, 2:4, 2:4] = 6  # a small stray piece far from the brain, on the left
+        stray = vr.regions_from_labels(labels, affine, NAMES)
+        for a, b in zip(clean.hemispheres, stray.hemispheres):
+            self.assertEqual(len(a.points), len(b.points))
+            self.assertGreater(b.points.min(0)[0], 5)
+
     def test_prediction_without_regions_is_an_error(self):
         labels, affine, _ = tilted_brain()
         labels[labels >= 6] = 4
