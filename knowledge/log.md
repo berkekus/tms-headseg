@@ -3,6 +3,7 @@
 ## 2026-12-06
 
 - **E4 training package and notebook**: Added `tools/e4_training/` (package builder, data audit, trainers, `E4_Colab.ipynb` generated from the E2 workflow, 7 tests). `handoff_e4.zip` (Dataset004_E4Regions: 83 subjects, 67/16 E2 split, 5 tissues + 34 regions without hemisphere, ignore 40) passed the notebook's checks locally. No training has run. [EXP-011](experiments/region-volume-labels.md), [E4 README](../tools/e4_training/README.md).
+- **E4 preliminary training (local RTX 4070)**: Colab had no L4/A100, so `run_e4_local.py` ran the same checks and the 100-epoch run locally (15:56–20:31). Validation (16 cases, against charm-derived labels): mean region Dice 0.810 IXI / 0.805 MultiAxial, lowest entorhinal (0.69 / 0.66). With regions merged back into gray matter, tissue mean Dice is 0.907 against E2's 0.914 on the same cases. Left/right: an axis-aligned midline puts 96.5% of region voxels on the correct side; a symmetry-fitted midline puts 99.56%. Not decided as an E2 replacement. [EXP-011](experiments/region-volume-labels.md).
 
 ## 2026-12-05
 

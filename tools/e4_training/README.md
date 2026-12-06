@@ -31,6 +31,18 @@ The notebook checks the archive hash, the split, the label range, the per-subjec
 
 Results: `My Drive/TMS_E4/runs/E4_Dataset004_001/`. `validation_subgroups.json` gives, for IXI and MultiAxial, tissue Dice, other gray matter Dice, mean region Dice and the lowest region.
 
+### Local GPU instead of Colab
+
+`run_e4_local.py` runs the same checks and training with the nnU-Net environment's python on a Windows GPU:
+
+```powershell
+<venv>\Scripts\python.exe -P tools\e4_training\run_e4_local.py prepare --archive <tms-data>\handoff_e4_20261206\handoff_e4.zip --root <tms-data>\nnunet_e4
+<venv>\Scripts\python.exe -P tools\e4_training\run_e4_local.py train --root <tms-data>\nnunet_e4 --stage pilot
+<venv>\Scripts\python.exe -P tools\e4_training\run_e4_local.py train --root <tms-data>\nnunet_e4 --stage main
+```
+
+It uses 3 augmentation workers and one validation export process, which fit 16 GB RAM. `--resume` continues an interrupted run; `--validate-only` reruns only the final validation of a finished run. On a 12 GB GPU, close other GPU-heavy applications: when GPU memory is full, epochs slow down 3–4×. The 2026-12-06 run (RTX 4070) took about 4.6 hours; results are in [EXP-011](../../knowledge/experiments/region-volume-labels.md).
+
 ## Limits
 
 - References are charm-derived (E2 tissues, charm surface regions), so Dice measures agreement with charm, not anatomical truth.
