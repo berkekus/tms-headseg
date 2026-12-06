@@ -101,7 +101,7 @@ python tools\nnunet_prep\prepare_regions.py --e2 <tms-data>\e2_full_20261105\nnU
   --charm-root <tms-data> --out <tms-data>\region_labels_v2_20261205
 ```
 
-On 2026-12-05 it wrote 59 subjects (48 train, 11 validation) in 4–7 s each: 34 regions in every subject, 4–8 mL ignore (`region_labels_v3_20261205`). The other 24 subjects' full charm folders are with K2. `--reference` (replace MultiAxial brain tissues with the semi-manual reference) is kept for comparison only: it changed a median 285 mL per MultiAxial subject, mostly a different gray-matter convention.
+On 2026-12-05 it wrote all 83 E2 subjects (67 train, 16 validation) in 4–7 s each: 34 regions in every subject, 4–8 mL ignore (`region_labels_v4_20261205`). Laptop runs came from the Drive backup `out.zip`, K2's from their 24-case surfaces archive. `--reference` (replace MultiAxial brain tissues with the semi-manual reference) is kept for comparison only: it changed a median 285 mL per MultiAxial subject, mostly a different gray-matter convention.
 
 ## Run E2 on a new MRI (`predict_e2.py`)
 
