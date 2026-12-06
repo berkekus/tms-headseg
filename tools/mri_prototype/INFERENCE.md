@@ -1,4 +1,4 @@
-# Run our E1, E2 or E3 model in MRI Workbench
+# Run our E1, E2, E3 or E4 model in MRI Workbench
 
 The **AI segmentation** tab creates a new prediction using the selected model version. The header's **Open saved result…** action opens an already-saved prediction.
 
@@ -19,6 +19,14 @@ The exact E3 label mapping includes training-only `ignore: 6`; the network still
 **Save for Physician workspace** is disabled for E3, and programmatic attempts to save E3 as the physician model are rejected. Saving E1/E2 physician setup excludes the technical E3 path. Adding an E3 path to local defaults does not change the selected physician model. Reopen Workbench after updating its code; do not interrupt an active study to restart it.
 
 E3's sixteen-case validation score was lower than E2's on the same references; its face-specific benefit remains unmeasured. Availability in this technical menu does not establish superiority or clinical acceptance.
+
+## E4: Technical Team only, with brain regions
+
+E4 (`Dataset004_E4Regions/nnUNetTrainer_E4Preliminary__nnUNetPlans__3d_fullres`) predicts the tissues and the 34 DK40 cortical regions without hemisphere ([EXP-011](../../knowledge/experiments/region-volume-labels.md)). Its label mapping must be exact (labels 0–39, training-only `ignore: 40`; 40 output heads), and the trainer identity, epoch 100 and plans/dataset agreement are checked as for E3. It needs known millimetre MRI units and uses E2's RAS preparation, head crop and source-grid restoration.
+
+The run folder holds `prediction.nii.gz` with the five tissues (gray matter = other gray matter + regions), so reports, 2D overlays and tissue surfaces work as for E2, plus `prediction_regions.nii.gz` and `region_labels.json`. When such a result is open, **3D view → Brain regions → DK40** colors the predicted brain surface without charm; left and right are split at the brain's symmetry plane (`tools/brain_regions/volume_regions.py`). Other atlases stay disabled. E4 cannot be saved for Physician workspace.
+
+Checked 2026-12-06 on the K1 desktop: the SimNIBS Ernie T1 (not an E4 training subject; a copy with the header's units set to mm, values unchanged) ran in 12 s model load + 20 s prediction on an RTX 4070 without mirroring. Opening the result and building the colored surfaces took about 15 s and 6–8 s. 84–85% of colored vertices had the same DK40 region as charm's own atlas regions on Ernie. Not validated against manual anatomy; a technical preview.
 
 Native E3 CPU verification remains incomplete: the November 19 rehearsal was stopped at the user's request after a first-tile wait. Unit checks passed, but no completed native E3 prediction is claimed. Use E2 for the physician demo.
 

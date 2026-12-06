@@ -32,11 +32,31 @@ python tools/brain_regions/regions.py m2m_SUBJECT --atlas DK40
 
 On NC023 (charm 4.6 surfaces, 245,762 vertices per hemisphere), mapping DK40 to both hemispheres took 1.6 s. It found 34 regions per side, with 5% of vertices unlabeled (the medial wall). Motor cortex covered about 16,000 vertices per side. In Workbench, switching to HCP-MMP1 (360 regions) took 1.4 s. A render showed precentral directly in front of the central sulcus and middle frontal on the lateral frontal lobe. This is a visual check on one subject, not a validation of the atlas registration.
 
+## Without charm: regions from an E4 prediction
+
+`volume_regions.py` builds the same `CortexRegions` from an E4 tissue + region prediction (labels from the model's `dataset.json`, 34 DK40 regions without hemisphere). The side comes from the brain's mirror-symmetry plane, fitted to the prediction; each hemisphere's outer brain surface (marching cubes) takes the region of the nearest predicted gray matter voxel on its side within 3 mm, and stays gray (unlabeled) elsewhere, for example on the cerebellum and the cut midline face.
+
+```bash
+python tools/brain_regions/volume_regions.py prediction.nii.gz dataset.json
+```
+
+Measured 2026-12-06 on the 16 E4 validation predictions (K1 desktop): 0.9–1.7 s per subject; the plane put 99.51% of reference region voxels on the side charm's surfaces give (lowest 99.05%); colored surface vertices agreed with the nearest reference region in 89.6% and with its side in 97.9% (vertices on the cut midline face lower this). Disconnected brain pieces smaller than 5% of a hemisphere's largest piece are dropped. MRI Workbench uses it for E4 results (**3D view → Brain regions → DK40**; see [INFERENCE.md](../mri_prototype/INFERENCE.md)).
+
 ## Limits
 
 - Only for folders with charm cortical surfaces: full charm runs and hybrid folders (EXP-009). E2-only results have no `sphere.reg` yet. The next step is to run SimNIBS's TopoFit surface step on E2 cases.
 - The accuracy of the regions depends on charm's spherical registration. Large lesions or thick slices can shift region borders.
 - Workbench draws regions on charm's pial surface, which lies on the gray matter surface. While regions show, the gray matter surface is hidden to avoid overlap.
+
+## Regions as a volume (feasibility, EXP-011)
+
+`volume_labels.py` turns the surface regions into a label image, as training labels for a model that would predict regions directly from the MRI. Each gray-matter voxel of charm's `final_tissues` takes the region of the nearest point on the white, central or pial surface (both hemispheres). Voxels more than 3 mm from the cortex, or nearest the medial wall, become "other gray matter".
+
+```bash
+python tools/brain_regions/volume_labels.py m2m_SUBJECT --out OUTSIDE_GIT_FOLDER [--atlas DK40]
+```
+
+Codes: 0 not gray matter, 1 other gray matter, 1001+ left regions, 2001+ right regions (atlas index + 1). It writes the label image, a JSON with each region's volume and connected parts, and a three-slice check figure. It took 5–7 s per subject. In MultiAxial stroke cases charm's left cortex is thin, so those labels are unreliable; see [EXP-011](../../knowledge/experiments/region-volume-labels.md).
 
 ## Tests
 

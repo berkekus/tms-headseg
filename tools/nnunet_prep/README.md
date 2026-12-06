@@ -87,6 +87,22 @@ python tools/nnunet_prep/prepare_e3.py --e2 <tms-data>\e2_full_20261105 --out <n
 
 Build (2026-11-06): `e3_face_20261106` has 90 training files (IXI 46 = 23 × 2, MultiAxial 44) and 16 validation cases. Ignored volume per training case: MultiAxial median 5.4 L (1.7–9.9), IXI median 3.5 L, mostly padding away from the head. `nnUNetv2_extract_fingerprint -d 3 --verify_dataset_integrity` passed. Handoff: `handoff_e3.zip` (1.48 GB, SHA-256 `c12f5fb2…ba7698`), with `BASLA_E3.md`. The E2 Colab notebook pins Dataset002's archive hash, so training E3 needs its dataset ID, hash and split updated.
 
+## Tissues + cortical regions (`prepare_regions.py`, proposal, 2026-12-05)
+
+Training labels for a model that would predict DK40 cortical regions together with the tissues (EXP-011). Not decided; no training has run.
+
+- **Tissues:** E2's labels, unchanged (one gray-matter convention).
+- **Regions:** E2 gray matter within 3 mm of charm's cortical surfaces takes its DK40 region, without hemisphere, because nnU-Net mirrors left and right in training. Labels 6–39 are the 34 regions; 4 stays "other gray matter" for cerebellum, deep gray matter and brainstem, using charm's `segmentation/labeling.nii.gz`.
+- **Ignore:** other gray matter far from the surfaces becomes **40 = ignore**, the cortex the surfaces missed.
+- **Coverage:** E2 train/validation subjects only. Subjects without local charm surfaces are skipped and listed in `dataset.json`.
+
+```powershell
+python tools\nnunet_prep\prepare_regions.py --e2 <tms-data>\e2_full_20261105\nnUNet_raw\Dataset002_E2Charm `
+  --charm-root <tms-data> --out <tms-data>\region_labels_v2_20261205
+```
+
+On 2026-12-05 it wrote all 83 E2 subjects (67 train, 16 validation) in 4–7 s each: 34 regions in every subject, 4–8 mL ignore (`region_labels_v4_20261205`). Laptop runs came from the Drive backup `out.zip`, K2's from their 24-case surfaces archive. `--reference` (replace MultiAxial brain tissues with the semi-manual reference) is kept for comparison only: it changed a median 285 mL per MultiAxial subject, mostly a different gray-matter convention.
+
 ## Run E2 on a new MRI (`predict_e2.py`)
 
 ```powershell

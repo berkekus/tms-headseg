@@ -37,6 +37,9 @@ sources:
 - id: sharm
   resource: https://arxiv.org/abs/2309.06677
   title: SHARM paper (arXiv v1)
+- id: mindboggle
+  resource: https://osf.io/9ahyp/
+  title: Mindboggle-101 release 3 (OSF), README and license record read 2026-12-06
 ---
 
 # Data and Baseline Inventory
@@ -65,6 +68,7 @@ IDs D01–D17 follow the team workbook and Drive folder names. D18+ are new Modu
 | D18 | SHARM | Candidate extra labeled training data: 196 IXI subjects, 15 tissues (.mat, 7.62 GB on figshare). | No — license not stated; check before mirroring. | IXI source not defaced; model face handling not stated | Not stated. |
 | D19 | DBB distorted brain benchmark | Extra distorted-anatomy test (paediatric, 37 T1, 6 classes). | No | To check | Not verified (publisher page unreadable). |
 | D20 | Head models population (Sci Data 2025) | Candidate pseudo-labels from SimNIBS headreco models. | No | To check | Not verified (publisher login wall). |
+| D21 | Mindboggle-101 release 3 (OSF `9ahyp`) | Candidate anatomical test of cortical regions: 101 healthy T1 with manually edited DKT31 labels (31 of our 34 DK40 regions; no banks of the superior temporal sulcus, frontal pole or temporal pole). Proposed 2026-12-06, deferred. | No. Per-cohort volume archives 0.41–0.92 GB (OASIS-TRT-20 0.41 GB); README read 2026-12-06. | README: labeled and unlabeled heads and brains, original and MNI152 space; face state of each source not checked | CC BY 4.0 (OSF license record and README); cite Klein & Tourville 2012. Terms of the original sources (OASIS, NKI, Kirby) not checked. |
 
 D02, D03 (landmarks/registration), D08 (TMS motor mapping), and D11 (UNITE) are in Drive but serve other modules; they are not Module A inputs. Hospital MRI remains optional, needs ethics approval and KVKK compliance, and does not gate core completion under [D-002](../decisions/002-downstream-independence.md).
 

@@ -1,4 +1,8 @@
-"""E1/E2/E3 single-MRI inference and saved-result presentation. Never trains or rewrites inputs."""
+"""E1/E2/E3/E4 single-MRI inference and saved-result presentation. Never trains or rewrites inputs.
+
+E4 also predicts the 34 DK40 cortical regions (without hemisphere). Its run folder holds the five tissues in
+prediction.nii.gz, like E2, and the regions in prediction_regions.nii.gz with their names in region_labels.json.
+"""
 
 import argparse
 import base64
@@ -17,11 +21,26 @@ LABELS = {"background": 0, "skin": 1, "skull": 2, "csf": 3, "gray_matter": 4, "w
 TITLES = {1: "Deri", 2: "Kafatası", 3: "BOS / CSF", 4: "Gri cevher", 5: "Beyaz cevher"}
 VALIDATION_CASES = ("GU011", "GU012", "GU018", "GU033", "GU041", "NC012", "NC019", "NC023", "NC029", "NYU005")
 E2_VALIDATION_CASES = VALIDATION_CASES + ("IXI148", "IXI167", "IXI294", "IXI320", "IXI368", "IXI426")
+EXPERIMENTS = ("E1", "E2", "E3", "E4")
+PLANNED = ("E2", "E3", "E4")  # restored from plans; reversible RAS input and head crop
+E4_DATASET = "Dataset004_E4Regions"
+E4_REGIONS = 34  # DK40 cortical regions, labels 6–39; 40 = ignore (training only)
+REGION_LABELS, REGION_NAMES = "prediction_regions.nii.gz", "region_labels.json"
 
 
 def require(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+def e4_labels_valid(labels):
+    """E4 labels: the tissues with gray matter split into other gray matter and 34 regions, ignore last."""
+    fixed = {"background": 0, "skin": 1, "skull": 2, "csf": 3, "other_gray_matter": 4, "white_matter": 5,
+             "ignore": 6 + E4_REGIONS}
+    if not isinstance(labels, dict) or len(labels) != len(fixed) + E4_REGIONS:
+        return False
+    regions = sorted(value for name, value in labels.items() if str(name).startswith("ctx_"))
+    return all(labels.get(name) == value for name, value in fixed.items()) and regions == list(range(6, 6 + E4_REGIONS))
 
 
 def sha256(path):
@@ -139,6 +158,7 @@ def render_comparison(mri, prediction, reference, destination, experiment="E1"):
 def cohort_metrics(path, experiment="E1"):
     if path is None:
         return None
+    require(experiment != "E4", "E4 validation summaries score regions; no tissue cohort is reported for E4.")
     data = json.loads(Path(path).read_text())
     rows = data["metric_per_case"]
     ids = [Path(row["reference_file"]).name.removesuffix(".nii.gz") for row in rows]
@@ -152,13 +172,15 @@ def cohort_metrics(path, experiment="E1"):
 
 
 def make_report(mri, prediction, output, reference=None, mode="recorded", timing=None, summary=None, model=None, experiment="E1"):
-    require(experiment in ("E1", "E2", "E3"), "Choose E1, E2 or E3.")
+    require(experiment in EXPERIMENTS, "Choose E1, E2, E3 or E4.")
     require(mode in ("recorded", "inference"), "Unknown demo mode.")
     require(mode != "recorded" or timing is None, "Recorded predictions cannot claim live inference timing.")
     require(mode != "inference" or timing is not None, "New inference requires measured timing.")
     result = compare_volumes(mri, prediction, reference)
     result.update({"experiment": experiment, "mode": mode, "timing": timing, "cohort": cohort_metrics(summary, experiment), "model": model,
                    "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "held_out_test": False})
+    if experiment == "E4":
+        result["warnings"].append(f"E4: gri cevher, diğer gri cevher ve 34 korteks bölgesinin birleşimidir; bölgeler {REGION_LABELS} dosyasındadır.")
     folder = fresh_directory(output)
     render_comparison(mri, prediction, reference, folder / "comparison.png", experiment)
     from surface_view import make_view
@@ -197,18 +219,23 @@ h1{{font-size:32px;margin:10px 0}}.badge{{display:inline-block;background:#e7f0f
 
 
 def validate_model(folder, experiment="E1"):
-    require(experiment in ("E1", "E2", "E3"), "Choose E1, E2 or E3.")
+    require(experiment in EXPERIMENTS, "Choose E1, E2, E3 or E4.")
     folder = Path(folder)
     require((folder / "dataset.json").is_file(), "Model dataset.json is missing.")
     dataset = json.loads((folder / "dataset.json").read_text())
-    expected_labels = LABELS | {"ignore": 6} if experiment == "E3" else LABELS
-    require(dataset.get("labels") == expected_labels, "Model labels differ from the project mapping.")
+    if experiment == "E4":
+        require(e4_labels_valid(dataset.get("labels")), "Model labels differ from the E4 region mapping.")
+    else:
+        expected_labels = LABELS | {"ignore": 6} if experiment == "E3" else LABELS
+        require(dataset.get("labels") == expected_labels, "Model labels differ from the project mapping.")
     require(dataset.get("channel_names") == {"0": "T1"} and dataset.get("file_ending") == ".nii.gz", "Expected a T1 model.")
     require((folder / "plans.json").is_file(), "Model plans.json is missing.")
     plans = json.loads((folder / "plans.json").read_text())
     require("3d_fullres" in plans.get("configurations", {}), "Model lacks 3d_fullres.")
     if experiment == "E3":
         require(plans.get("dataset_name") == "Dataset003_E3Face", "Expected E3 Dataset003_E3Face plans.")
+    if experiment == "E4":
+        require(plans.get("dataset_name") == E4_DATASET, f"Expected E4 {E4_DATASET} plans.")
     checkpoint = folder / "fold_0/checkpoint_final.pth"
     require(checkpoint.is_file() and zipfile.is_zipfile(checkpoint), "Final checkpoint is missing or incomplete.")
     with zipfile.ZipFile(checkpoint) as archive:
@@ -228,8 +255,8 @@ def register_trainer():
 
 
 def initialize_planned(predictor, model_folder, experiment):
-    """Restore E2/E3 from plans and restricted weights without installing trainer code."""
-    require(experiment in ("E2", "E3"), "Expected an E2 or E3 planned model.")
+    """Restore E2/E3/E4 from plans and restricted weights without installing trainer code."""
+    require(experiment in PLANNED, "Expected an E2, E3 or E4 planned model.")
     import torch
     import inspect
     from nnunetv2.training.nnUNetTrainer.nnUNetTrainer import nnUNetTrainer
@@ -253,11 +280,18 @@ def initialize_planned(predictor, model_folder, experiment):
         require(dataset.get("labels") == LABELS | {"ignore": 6}, "E3 model labels differ from the project mapping.")
         require(plans_data.get("dataset_name") == "Dataset003_E3Face", "Expected E3 Dataset003_E3Face plans.")
         require(checkpoint["init_args"].get("dataset_json") == dataset, "Checkpoint and model dataset disagree.")
+    if experiment == "E4":
+        require(e4_labels_valid(dataset.get("labels")), "E4 model labels differ from the E4 region mapping.")
+        require(plans_data.get("dataset_name") == E4_DATASET, f"Expected E4 {E4_DATASET} plans.")
+        require(checkpoint["init_args"].get("dataset_json") == dataset, "Checkpoint and model dataset disagree.")
     plans = PlansManager(plans_data)
     configuration = plans.get_configuration("3d_fullres")
     num_input = determine_num_input_channels(plans, configuration, dataset)
     num_output = plans.get_label_manager(dataset).num_segmentation_heads
-    require(num_output == 6, "Expected six output heads for labels 0–5; ignore is training-only.")
+    if experiment == "E4":
+        require(num_output == 6 + E4_REGIONS, "Expected 40 output heads for E4 labels 0–39; ignore is training-only.")
+    else:
+        require(num_output == 6, "Expected six output heads for labels 0–5; ignore is training-only.")
     builder = nnUNetTrainer.build_network_architecture
     if "plans_manager" in inspect.signature(builder).parameters:
         network = builder(plans, configuration, num_input, num_output, enable_deep_supervision=False)
@@ -284,9 +318,37 @@ def initialize_e3(predictor, model_folder):
     initialize_planned(predictor, model_folder, "E3")
 
 
+def initialize_e4(predictor, model_folder):
+    """Restore only the completed E4 model: 40 output heads; ignore label 40 is never an output."""
+    initialize_planned(predictor, model_folder, "E4")
+
+
+def split_e4_output(model_output, folder, labels):
+    """Write E4's tissues (prediction.nii.gz, 0–5) and regions (prediction_regions.nii.gz) on the source grid.
+
+    Gray matter is other gray matter plus the 34 regions. Tissues go through the project label check of
+    restore_labels; regions are returned to the source grid by the same geometry record."""
+    from headmodel.images import write_nifti
+    from headmodel.model_io import restore_labels
+    from headmodel.reversible import GeometryRecord, read_model_output
+    image = nib.load(str(model_output))
+    values = np.asarray(image.dataobj)
+    require(np.all(values == np.round(values)) and values.min() >= 0 and values.max() < 6 + E4_REGIONS,
+            "E4 output labels must be 0–39; ignore is training-only.")
+    values = values.astype(np.uint8)
+    tissue_image = nib.Nifti1Image(np.where(values >= 6, 4, values).astype(np.uint8), image.affine, image.header)
+    tissue_image.set_data_dtype(np.uint8)
+    nib.save(tissue_image, folder / "prediction_model_tissues.nii.gz")
+    restore_labels(folder / "prediction_model_tissues.nii.gz", folder / "geometry.json", folder / "prediction.nii.gz")
+    record = GeometryRecord.from_json(json.loads((folder / "geometry.json").read_text(encoding="utf-8"))["geometry"])
+    regions = np.asarray(read_model_output(model_output, record))
+    write_nifti(folder / REGION_LABELS, regions.astype(np.uint8), record.source_affine)
+    (folder / REGION_NAMES).write_text(json.dumps({"labels": labels}, indent=2) + "\n", encoding="utf-8")
+
+
 def predict(model_folder, mri, output, reference=None, device="cpu", tta=True, summary=None, experiment="E1",
             head_crop=True):
-    require(experiment in ("E1", "E2", "E3"), "Choose E1, E2 or E3.")
+    require(experiment in EXPERIMENTS, "Choose E1, E2, E3 or E4.")
     require(device in ("cpu", "cuda"), "Use cpu or cuda.")
     require(not Path(output).resolve().is_relative_to(Path(model_folder).resolve()),
             "Output must be outside the model directory.")
@@ -315,8 +377,8 @@ def predict(model_folder, mri, output, reference=None, device="cpu", tta=True, s
         inference_mri = Path(mri).resolve()
         destination = folder / "prediction"
         crop = None
-        if experiment in ("E2", "E3"):
-            (initialize_e3 if experiment == "E3" else initialize_e2)(predictor, model_folder)
+        if experiment in PLANNED:
+            {"E2": initialize_e2, "E3": initialize_e3, "E4": initialize_e4}[experiment](predictor, model_folder)
             import sys
             sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
             from headmodel.model_io import prepare, restore_labels
@@ -324,7 +386,7 @@ def predict(model_folder, mri, output, reference=None, device="cpu", tta=True, s
             canonical = folder / "model_input_ras.nii.gz"
             prepare(mri, canonical, folder / "geometry.json")
             inference_mri = canonical
-            if head_crop:  # Reuse the head-only E2 path (EXP-008) for E3.
+            if head_crop:  # Reuse the head-only E2 path (EXP-008) for E3 and E4.
                 inference_mri = folder / "model_input_0000.nii.gz"
                 crop = crop_file(canonical, inference_mri)
                 (folder / "head_crop.json").write_text(json.dumps(crop, indent=2) + "\n")
@@ -336,12 +398,15 @@ def predict(model_folder, mri, output, reference=None, device="cpu", tta=True, s
         loaded = time.perf_counter()
         predictor.predict_from_files([[str(inference_mri)]], [str(destination)], save_probabilities=False,
                                      overwrite=False, num_processes_preprocessing=1, num_processes_segmentation_export=1)
-        if experiment in ("E2", "E3"):
+        if experiment in PLANNED:
             model_output = destination.with_suffix(".nii.gz")
             if crop is not None:
                 model_output = folder / "prediction_model_full.nii.gz"
                 paste_file(destination.with_suffix(".nii.gz"), canonical, crop, model_output)
-            restore_labels(model_output, folder / "geometry.json", folder / "prediction.nii.gz")
+            if experiment == "E4":
+                split_e4_output(model_output, folder, json.loads((Path(model_folder) / "dataset.json").read_text())["labels"])
+            else:
+                restore_labels(model_output, folder / "geometry.json", folder / "prediction.nii.gz")
             destination = folder / "prediction"
         sync()
         finished = time.perf_counter()
@@ -366,7 +431,7 @@ def main():
         command.add_argument("--reference", type=Path)
         command.add_argument("--summary", type=Path)
         command.add_argument("--out", type=Path, required=True)
-        command.add_argument("--experiment", choices=("E1", "E2", "E3"), default="E1")
+        command.add_argument("--experiment", choices=EXPERIMENTS, default="E1")
         if name == "report":
             command.add_argument("--recorded-prediction", type=Path, required=True)
         else:
@@ -374,7 +439,7 @@ def main():
             command.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
             command.add_argument("--disable-tta", action="store_true")
             command.add_argument("--no-head-crop", action="store_true",
-                                 help="E2/E3: feed the whole field of view instead of the head crop")
+                                 help="E2/E3/E4: feed the whole field of view instead of the head crop")
     args = parser.parse_args()
     if args.command == "report":
         report = make_report(args.mri, args.recorded_prediction, args.out, reference=args.reference,

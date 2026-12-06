@@ -1,5 +1,18 @@
 # Knowledge Update Log
 
+## 2026-12-06
+
+- **E4 training package and notebook**: Added `tools/e4_training/` (package builder, data audit, trainers, `E4_Colab.ipynb` generated from the E2 workflow, 7 tests). `handoff_e4.zip` (Dataset004_E4Regions: 83 subjects, 67/16 E2 split, 5 tissues + 34 regions without hemisphere, ignore 40) passed the notebook's checks locally. No training has run. [EXP-011](experiments/region-volume-labels.md), [E4 README](../tools/e4_training/README.md).
+- **E4 preliminary training (local RTX 4070)**: Colab had no L4/A100, so `run_e4_local.py` ran the same checks and the 100-epoch run locally (15:56–20:31). Validation (16 cases, against charm-derived labels): mean region Dice 0.810 IXI / 0.805 MultiAxial, lowest entorhinal (0.69 / 0.66). With regions merged back into gray matter, tissue mean Dice is 0.907 against E2's 0.914 on the same cases. Left/right: an axis-aligned midline puts 96.5% of region voxels on the correct side; a symmetry-fitted midline puts 99.56%. Not decided as an E2 replacement.
+- **Anatomical test candidate**: Mindboggle-101 release 3 (manually edited DKT31 labels, heads included, CC BY 4.0) added as D21 to [datasets](references/datasets.md). Testing deferred by the user; charm-free region coloring in Workbench comes first. [EXP-011](experiments/region-volume-labels.md).
+- **Charm-free region surfaces**: Added `tools/brain_regions/volume_regions.py` (8 tests): E4 prediction → left/right colored brain surfaces as `CortexRegions`, 0.9–1.7 s per validation subject, 99.51% of region voxels on the correct side. Not yet wired into Workbench. [brain_regions README](../tools/brain_regions/README.md).
+- **E4 in Workbench (Technical only)**: After the user informed Mert and İlayda, `demo.py` runs E4 (tissues in `prediction.nii.gz`, regions next to it) and Workbench colors DK40 regions for E4 results without charm. 123 Workbench, 22 brain-region and 8 E4 inference tests pass. On Ernie (not a training subject) inference took 32 s on the RTX 4070 and 84–85% of colored vertices matched charm's own regions. [INFERENCE.md](../tools/mri_prototype/INFERENCE.md). [EXP-011](experiments/region-volume-labels.md).
+
+## 2026-12-05
+
+- **Region volume labels (feasibility)**: Added `tools/brain_regions/volume_labels.py` on branch `feat/k1-region-labels`. It moves charm's DK40 surface regions to gray-matter voxels; four E2 training subjects took 5–7 s each and gave 68 compact regions. charm's left cortex is thinner than the right in all 18 local MultiAxial runs, likely from left-hemisphere stroke lesions. E2 inherits it: on ten MultiAxial validation subjects the left/right gray-matter ratio is 0.93 for E2, 0.94 for charm, 1.01 for E1 and 1.05 for the reference. [EXP-011](experiments/region-volume-labels.md).
+- **Tissue + region training labels**: Added `tools/nnunet_prep/prepare_regions.py`; version 2 labels for 32 local E2 train/validation subjects (E2 tissues, 34 DK40 regions without hemisphere, ignore = 40). Three ways to correct the MultiAxial deficit in labels failed to isolate lesions; it remains a limitation. The laptop's 27 subjects were recovered from the Drive backup `out.zip`; version 3 has 59 subjects. K2 then sent the other 24; version 4 covers all 83 E2 subjects (67 train, 16 validation). [EXP-011](experiments/region-volume-labels.md).
+
 ## 2026-11-19
 
 - **Full-detail surface defaults**: Set both workspaces' segmentation display defaults to 1 voxel and smoothing 0.50, including Physician reopening without a saved view. Explicit saved choices remain preserved. 116 GUI tests and native existing-E2 3D checks passed; no input changes, new inference or E3 test resume. [Evidence](experiments/workbench-surface-defaults.md).
