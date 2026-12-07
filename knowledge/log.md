@@ -1,5 +1,10 @@
 # Knowledge Update Log
 
+## 2026-12-07
+
+- **Current state**: [current.md](current.md) now leads with E4: trained, Workbench Technical-only, anatomical test deferred, Mindboggle pilot next and model freeze undecided.
+- **Mindboggle pilot (E4)**: E4 on the 20 OASIS-TRT-20 subjects (external, manually edited DKT31 labels): mean region Dice 0.693 on 62 shared regions, cortex Dice 0.877, nearest-region agreement 80.1%, side 99.4%; precentral 0.80. charm on subjects 1–3 scored 0.695 against E4's 0.692 on the same subjects: E4 matches its teacher. Team note drafted proposing DKT31 and Mindboggle fine-tuning (undecided). [EXP-011](experiments/region-volume-labels.md).
+
 ## 2026-12-06
 
 - **E4 training package and notebook**: Added `tools/e4_training/` (package builder, data audit, trainers, `E4_Colab.ipynb` generated from the E2 workflow, 7 tests). `handoff_e4.zip` (Dataset004_E4Regions: 83 subjects, 67/16 E2 split, 5 tissues + 34 regions without hemisphere, ignore 40) passed the notebook's checks locally. No training has run. [EXP-011](experiments/region-volume-labels.md), [E4 README](../tools/e4_training/README.md).

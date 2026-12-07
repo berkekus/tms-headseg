@@ -69,6 +69,38 @@ Merging labels 4 and 6–39 into gray matter (ignore 40 counted as gray matter i
 
 **Anatomical accuracy (proposed, deferred by the user on 2026-12-06).** All scores above measure agreement with charm. Options considered: (1) an external test on manually edited labels, Mindboggle-101 ([D21](../references/datasets.md)): run E4 and charm, score the 31 regions DKT31 shares with DK40 per hemisphere; its labels were edited from FreeSurfer starting labels, and DKT redraws some DK boundaries; (2) agreement with FreeSurfer recon-all, which is independent of charm but not ground truth; (3) a physician's visual rating of key boundaries such as the precentral gyrus and central sulcus; (4) whether Brainsight motor hotspots fall in E4's precentral region, which needs hospital data and ethics/KVKK approval. Option 1 was preferred; the user chose to build charm-free region coloring in Workbench first and maybe return to the test afterwards.
 
+**Mindboggle pilot, E4 (measured 2026-12-07, K1 desktop).** With the user's go-ahead after the Workbench work, K1 downloaded OASIS-TRT-20 volumes (OSF `tyvhs`, 408,405,203 bytes, SHA-256 `fc710839…bfce66`) to `tms-data/mindboggle_20261207/`. The set has 20 OASIS-1 subjects, none in E4's training or validation data. All T1s are 1 mm, mm units and on the same grid as their labels. E4 ran on each original-space `t1weighted.nii.gz` through `demo.py predict --experiment E4 --device cuda` (TTA on) in 21–78 s, with all 20 exits 0. A scratch script scored E4 against `labels.DKT31.manual.nii.gz` on the 31 regions DKT31 shares with DK40, per hemisphere. E4's side came from the symmetry plane; the manual left labels lay at −x in every subject.
+
+| Measure (20 subjects) | Mean | Lowest subject |
+| --- | --- | --- |
+| Region Dice, 62 regions | 0.693 | 0.671 |
+| Cortex Dice (all region voxels, ignoring the region) | 0.877 | 0.859 |
+| Region agreement: nearest E4 region voxel (within 3 mm) has the manual region and side | 80.1% | 77.9% |
+| … excluding manual voxels whose nearest E4 region is bankssts, frontal pole or temporal pole (2.3%) | 82.0% | 79.9% |
+| Side correct | 99.40% | 98.65% |
+| Manual cortex voxels with an E4 region voxel within 3 mm | 99.84% | 99.62% |
+
+Highest region Dice: precentral 0.80 on both sides (88.7% agreement), superior parietal and precuneus 0.77–0.78. Middle frontal (the DLPFC approximation): caudal 0.77/0.75 and rostral 0.68/0.66 (left/right). Lowest: pars orbitalis 0.49, entorhinal 0.55, parahippocampal 0.60, fusiform and cuneus 0.62. Mean Dice is 0.686 on the left and 0.701 on the right.
+
+How to read this:
+- The manual labels follow the DKT protocol, which moves some DK boundaries. Part of the gap to the 0.81 validation score therefore comes from the protocols, not from E4.
+- The cortex Dice shows that gray-matter thickness differences also lower region Dice. The agreement measure does not depend on thickness.
+- charm on the same subjects separates E4's own error from charm's (its teacher).
+
+**charm on the same Mindboggle subjects (measured 2026-12-07).** charm 4.6 ran T1-only on OASIS-TRT-20-1 to -3: one at a time, math-library threads limited to 1, 41–46 min each, exit 0. Its DK40 surface regions went to voxels with `volume_labels.py` and were scored with the same script.
+
+| Same 3 subjects | charm | E4 |
+| --- | --- | --- |
+| Region Dice, 62 regions | 0.695 | 0.692 |
+| Cortex Dice | 0.891 | 0.876 |
+| Region agreement | 80.5% | 80.2% |
+| Side correct | 99.79% | 99.54% |
+| Precentral / postcentral | 0.82 / 0.77 | 0.79 / 0.74 |
+| Caudal / rostral middle frontal | 0.78 / 0.68 | 0.75 / 0.68 |
+| Entorhinal / pars orbitalis | 0.52 / 0.41 | 0.59 / 0.41 |
+
+Against manual labels, E4 matches its teacher: overall within 0.003 Dice. It is 0.03 lower on the motor and middle frontal regions and higher on entorhinal. The roughly 0.69 ceiling therefore comes from charm's labels and the DK–DKT protocol difference, not from E4's training. More training on charm labels is unlikely to help; manual labels would be needed. A team note proposing DKT31 and Mindboggle fine-tuning was drafted on 2026-12-07; no decision has been made. With three subjects this comparison is a pilot.
+
 Three attempts to correct the MultiAxial left-hemisphere deficit in the labels did not isolate it:
 
 | Attempt | Result |
