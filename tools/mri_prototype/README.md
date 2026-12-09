@@ -182,6 +182,16 @@ The shared marching-cubes extractor uses the prediction's original affine for su
 
 The header import action displays a completed prediction. To generate a new one, open **AI segmentation**: select the inference Python, trusted model folder, MRI and output parent, then click **Create E1 segmentation**. Successful new output opens automatically in 2D/3D. See the [desktop inference guide](INFERENCE.md) for setup, cancellation, provenance and checks. The existing K3 import/export workflow is preserved; training and model weights remain outside the desktop environment in the [E1 handoff](../e1_training/HANDOFF.md).
 
+### Inspect a processed functional map
+
+1. In **Technical Team → Inspect MRI**, open the reference T1 NIfTI.
+2. Click **Add functional map…** and select a processed 3D NIfTI already aligned and exported on that T1's source voxel grid. Use images from the same subject and check the overlay in all three planes.
+3. Orange shows positive values and blue shows negative values. **Min. magnitude** filters by absolute value as a percentage of the map's displayed peak. **Functional map opacity** controls visibility. If tissue labels are already displayed, their opacity can be adjusted independently.
+
+The import requires explicit spatial units and a coded spatial transform. It checks the source dimensions and compares world coordinates at all eight grid corners within 0.01 mm. These checks establish grid compatibility. Confirm subject identity and anatomical alignment separately. The T1 and map files are read only. The map is removed when another MRI is opened.
+
+This workflow displays a supplied activation or connectivity map. Upstream processing, registration, and functional target validation are separate steps. For initial data intake, request the matching T1, the processed 3D map, and a description of its task or connectivity seed, value scale, and registration.
+
 ## Geometry and validation
 
 - Failed image/model loads and exports show a persistent error banner above the

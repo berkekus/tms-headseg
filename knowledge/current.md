@@ -23,6 +23,10 @@ sources:
 
 # Current State
 
+## Functional map intake — 2026-12-09
+
+Technical Workbench can inspect a supplied 3D activation or connectivity map on its paired T1 grid. Synthetic verification covered left/right orientation, signed colors, threshold, opacity, and rejection of invalid inputs. The initial hospital handoff needs the matching T1 and either a documented processed map or a description of the available raw acquisition and protocol. Registration, functional target selection, and clinical evaluation remain separate. [Workflow](../tools/mri_prototype/README.md#inspect-a-processed-functional-map).
+
 ## Surface display defaults — 2026-11-19
 
 At the user's request, both workspaces now default to **1-voxel surface detail / 0.50 smoothing**, including results reopened without a saved view. Manual overrides and saved custom views remain supported. All 116 GUI tests and the existing native E2-result 3D check passed; source hashes were unchanged. No new inference or resumed E3 test was run. The existing user session remains open on its loaded code; reopen the app to use the update. [Evidence](experiments/workbench-surface-defaults.md).

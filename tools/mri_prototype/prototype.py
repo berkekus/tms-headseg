@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "charm_gui"))
 from app import Window as LauncherWindow
 
 from viewer import SlicePanel, label_color
-from volume import load_labels, load_volume
+from volume import load_functional_map, load_labels, load_volume
 from model import load_e1_model, load_model, load_predicted_regions
 from mesh_viewer import MeshView, configure_surface_format
 from inference_panel import InferencePanel
@@ -65,6 +65,7 @@ class Window(LauncherWindow):
         self.volume = None
         self.task = None
         self.overlay = None
+        self.functional_map = None
         self.head_model = None
         self.tissues = {}
         self.export_source = None
@@ -270,6 +271,38 @@ class Window(LauncherWindow):
         self.metadata = QLabel("")
         self.metadata.setWordWrap(True)
         controls.addWidget(self.metadata)
+        self.functional_panel = QWidget()
+        functional_layout = QVBoxLayout(self.functional_panel)
+        functional_layout.setContentsMargins(0, 6, 0, 6)
+        self.functional_button = QPushButton("Add functional map…")
+        self.functional_button.setToolTip("Open a 3D map already aligned and exported on this exact T1 grid.")
+        self.functional_button.clicked.connect(self.choose_functional_map)
+        functional_layout.addWidget(self.functional_button)
+        self.functional_controls = QWidget()
+        display = QVBoxLayout(self.functional_controls)
+        display.setContentsMargins(0, 0, 0, 0)
+        self.functional_name = QLabel()
+        self.functional_name.setWordWrap(True)
+        self.functional_name.setTextFormat(Qt.TextFormat.PlainText)
+        display.addWidget(self.functional_name)
+        display.addWidget(QLabel("Orange: positive · Blue: negative"))
+        self.functional_threshold_label = QLabel()
+        display.addWidget(self.functional_threshold_label)
+        self.functional_threshold = QSlider(Qt.Orientation.Horizontal)
+        self.functional_threshold.setRange(0, 100)
+        self.functional_threshold.setAccessibleName("Functional map minimum absolute value, percent of peak")
+        display.addWidget(self.functional_threshold)
+        display.addWidget(QLabel("Functional map opacity"))
+        self.functional_opacity = QSlider(Qt.Orientation.Horizontal)
+        self.functional_opacity.setRange(0, 100)
+        self.functional_opacity.setValue(60)
+        self.functional_opacity.setAccessibleName("Functional map opacity")
+        display.addWidget(self.functional_opacity)
+        remove_functional = QPushButton("Remove functional map")
+        remove_functional.clicked.connect(self.clear_functional_map)
+        display.addWidget(remove_functional)
+        functional_layout.addWidget(self.functional_controls)
+        controls.addWidget(self.functional_panel)
         controls.addSpacing(14)
         self.level = QDoubleSpinBox()
         self.level.setRange(-1e12, 1e12)
@@ -445,6 +478,8 @@ class Window(LauncherWindow):
         for control in (self.level, self.width):
             control.valueChanged.connect(self.refresh_slices)
         self.opacity.valueChanged.connect(self.refresh_slices)
+        self.functional_threshold.valueChanged.connect(self.refresh_slices)
+        self.functional_opacity.valueChanged.connect(self.refresh_slices)
         for panel in self.panels:
             panel.slider.valueChanged.connect(self.refresh_slices)
         self.update_controls()
@@ -604,6 +639,12 @@ class Window(LauncherWindow):
         self.mesh_view.set_detail_available(not busy and not batch_external)
         self.start_button.setEnabled(not busy and not batch_external)
         self.labels_button.setEnabled(self.volume is not None and not busy)
+        if self.volume is None:
+            self.functional_map = None
+        self.functional_panel.setVisible(self.account is None or self.account.role == "technical")
+        self.functional_button.setEnabled(self.volume is not None and not busy)
+        self.functional_controls.setVisible(self.functional_map is not None)
+        self.functional_controls.setEnabled(not busy)
         for control in (self.level, self.width, self.auto_button):
             control.setEnabled(self.volume is not None)
         self.clear_button.setEnabled(self.overlay is not None and not busy)
@@ -922,6 +963,7 @@ class Window(LauncherWindow):
                       activity="Opening T1 MRI and preparing slices")
 
     def mri_loaded(self, volume):
+        self.functional_map = None
         self.volume = volume
         self.inference.mri.setText(str(volume.path))
         self.source.setText(volume.path.name)
@@ -943,13 +985,55 @@ class Window(LauncherWindow):
             self.refresh_slices()
 
     def refresh_slices(self):
+        functional_threshold = 0.
+        if self.functional_map is not None:
+            percent = self.functional_threshold.value()
+            functional_threshold = self.functional_map.peak * (percent / 100)
+            self.functional_threshold_label.setText(f"Min. magnitude: {functional_threshold:.3g} ({percent}% of peak)")
         for panel in self.panels:
             panel.level, panel.width = self.level.value(), self.width.value()
             panel.opacity = self.opacity.value() / 100
+            panel.functional_map = self.functional_map
+            panel.functional_threshold = functional_threshold
+            panel.functional_opacity = self.functional_opacity.value() / 100
             panel.refresh()
         self.mesh_view.indices = [next(panel.slider.value() for panel in self.panels if panel.axis == axis) for axis in range(3)]
         self.mesh_view.level, self.mesh_view.width = self.level.value(), self.width.value()
         self.mesh_view.update_planes()
+
+    def choose_functional_map(self):
+        if not self.functional_button.isEnabled():
+            return
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Open a 3D functional map aligned to this T1", str(self.volume.path.parent),
+            "NIfTI images (*.nii *.nii.gz)")
+        if path:
+            self.load_functional_overlay(path)
+
+    def load_functional_overlay(self, path):
+        if self.volume is None or self.busy or (self.account is not None and self.account.role != "technical"):
+            return
+        volume = self.volume
+
+        def loaded(functional_map):
+            self.functional_map = functional_map
+            self.functional_name.setText(functional_map.path.name)
+            self.functional_name.setToolTip(str(functional_map.path))
+            self.refresh_slices()
+            self.tabs.setCurrentIndex(0)
+            self.feedback.setText(
+                "Functional map loaded. Confirm the same scan and review alignment in all three views."
+                if functional_map.peak else "Functional map has no nonzero values on the display grid.")
+
+        self.run_task(lambda: load_functional_map(path, volume), loaded,
+                      error_title="Functional map could not be opened",
+                      recovery="Choose a processed 3D NIfTI exported on this exact T1 grid with explicit spatial units.",
+                      activity="Opening functional map")
+
+    def clear_functional_map(self):
+        self.functional_map = None
+        self.refresh_slices()
+        self.update_controls()
 
     def choose_labels(self):
         path, _ = QFileDialog.getOpenFileName(self, "Open tissue labels for this MRI", str(self.volume.path.parent), "NIfTI labels (*.nii *.nii.gz)")

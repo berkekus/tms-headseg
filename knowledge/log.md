@@ -1,5 +1,9 @@
 # Knowledge Update Log
 
+## 2026-12-09
+
+- **Functional map intake**: Added Technical Workbench inspection of processed 3D maps on the paired T1 grid. Synthetic display and geometry rejection checks passed. Hospital data and the first clinical use case are pending. [Workflow](../tools/mri_prototype/README.md#inspect-a-processed-functional-map).
+
 ## 2026-12-06
 
 - **E4 training package and notebook**: Added `tools/e4_training/` (package builder, data audit, trainers, `E4_Colab.ipynb` generated from the E2 workflow, 7 tests). `handoff_e4.zip` (Dataset004_E4Regions: 83 subjects, 67/16 E2 split, 5 tissues + 34 regions without hemisphere, ignore 40) passed the notebook's checks locally. No training has run. [EXP-011](experiments/region-volume-labels.md), [E4 README](../tools/e4_training/README.md).
