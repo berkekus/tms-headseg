@@ -33,7 +33,9 @@ sources:
 
 **Anatomical accuracy (proposed, deferred).** Mindboggle-101 (CC BY 4.0; manually edited DKT31 labels, 31 of the 34 DK40 regions) is the candidate reference ([D21](references/datasets.md)). The user deferred the test on 2026-12-06 and agreed to the pilot on 2026-12-07. On the 20 OASIS-TRT-20 subjects, E4 reached a mean region Dice of 0.693 (precentral 0.80), 80.1% nearest-region agreement and 99.4% correct side; on 3 of them charm scored the same (0.695 against E4's 0.692), so the ceiling is the charm labels and the DK–DKT difference. Whether that is good enough for physicians is a team decision.
 
-**Next.** The team decides on the proposal in the team note: E4 moves to DKT31 and is fine-tuned on Mindboggle's manual labels; Workbench shows regions from E4 only. The note is a draft and nothing is decided. Then the team decides which model to freeze before the test hold-out opens. K1's proposal is E2 for tissues and E4 for regions; nothing is accepted yet.
+**Decided 2026-12-14: DKT31.** The team accepted moving E4's regions to DKT31 and fine-tuning on Mindboggle's manual labels ([D-005](decisions/005-e4-dkt31-regions.md)). The successor is E5 ([EXP-012](experiments/e5-dkt31-finetune.md), [tools/e5_training](../tools/e5_training/README.md)); E4 stays in use until E5 passes the switch thresholds. E4's fair DKT31 baseline on OASIS-TRT-20 is 81.2% region agreement (Dice 0.693, precentral 0.805, side 99.4%).
+
+**Next.** The team accepts or changes K1's proposed switch thresholds (`tools/e5_training/e5_thresholds.json`); the 100-epoch E5 runs wait for that. Still undecided: Workbench showing regions from one source only (team note addendum), and which model to freeze before the test hold-out opens.
 
 ## Surface display defaults — 2026-11-19
 

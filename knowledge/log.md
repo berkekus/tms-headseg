@@ -1,5 +1,11 @@
 # Knowledge Update Log
 
+## 2026-12-14
+
+- **DKT31 decision**: The team accepted E4's move to DKT31 with Mindboggle fine-tuning ([D-005](decisions/005-e4-dkt31-regions.md)); thresholds, single source in Workbench and model freeze stay open. The team note records the decision.
+- **E5 plan and tools**: Added `tools/brain_regions/dkt.py` (DK40 → DKT31, 7 tests), `tools/brain_regions/mindboggle_score.py` (scorer moved from scratch, `--merge-dk-only`) and `tools/e5_training/` (labels, Dataset005 builder, two-fold fine-tuning from E4, batch prediction; 12 tests). E4's fair DKT31 baseline on OASIS-TRT-20: region agreement 81.2% (80.1% as DK40), Dice 0.693, precentral 0.805, side 99.4%. Switch thresholds proposed in `e5_thresholds.json`, not accepted. [EXP-012](experiments/e5-dkt31-finetune.md).
+- **E5 on Colab**: The user directed E5 training to Colab. Added `build_e5_package.py` (Dataset005 + split + manifest + E4 checkpoint, verified by hash and audit), `build_e5_notebook.py` (E4-style pinned environment, two folds, `-pretrained_weights`, threshold guard), `e5_data.py`, `e5_helpers.py` and 7 tests (19 E5 tests pass). Dataset005 built locally: 162 cases, fold 0 59/20, fold 1 126/36. Local fold-0 pilot (2026-12-15) loaded E4's weights and finished cleanly (tissues 0.86–0.95 pseudo Dice, regions ≈ 0 after five epochs, as expected for new heads). `handoff_e5.zip` (2.31 GB) and `E5_Colab.ipynb` built and verified.
+
 ## 2026-12-07
 
 - **Current state**: [current.md](current.md) now leads with E4: trained, Workbench Technical-only, anatomical test deferred, Mindboggle pilot next and model freeze undecided.

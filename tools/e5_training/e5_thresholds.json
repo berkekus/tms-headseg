@@ -1,0 +1,28 @@
+{
+  "state": "proposed",
+  "proposed_by": "K1",
+  "proposed_on": "2026-12-14",
+  "accepted_on": null,
+  "note": "Switch from E4 to E5 only if every threshold holds on the OASIS-TRT-20 test (20 subjects), run once for the fold chosen on NKI-TRT-20. Baseline = E4 scored by tools/brain_regions/mindboggle_score.py --merge-dk-only (2026-12-14). The 100-epoch run starts only when state is 'accepted'.",
+  "baseline_e4_oasis": {
+    "region_correct": 0.8124,
+    "mean_dice": 0.6933,
+    "precentral_dice": 0.8050,
+    "side_correct": 0.9940,
+    "tissue_mean_dice_e4_validation": 0.907
+  },
+  "thresholds": {
+    "region_correct_min": 0.8324,
+    "precentral_dice_min": 0.80,
+    "side_correct_min": 0.99,
+    "tissue_mean_dice_e4_validation_min": 0.902,
+    "subjects_improved_min": 15
+  },
+  "definitions": {
+    "region_correct": "Share of manual cortex voxels whose nearest predicted region voxel (within 3 mm) has the same region and side; mean over subjects.",
+    "precentral_dice": "Dice of precentral gyrus, mean over both hemispheres and subjects.",
+    "side_correct": "Share of manual cortex voxels whose nearest predicted region voxel is on the same side.",
+    "tissue_mean_dice_e4_validation": "Mean Dice of the five tissues (regions merged into gray matter) on E4's 16 charm validation subjects, as reported for E4.",
+    "subjects_improved": "OASIS-TRT-20 subjects whose region_correct is higher than E4's."
+  }
+}

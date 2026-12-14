@@ -1,5 +1,6 @@
 # Experiment Register
 
+- [EXP-012: E5, E4 Fine-Tuned to DKT31](e5-dkt31-finetune.md) — planned (D-005). E4's fair DKT31 baseline on OASIS-TRT-20: 81.2% region agreement, Dice 0.693; switch thresholds proposed, not accepted; no training yet.
 - [EXP-011: Region Volume Labels from charm Surfaces](region-volume-labels.md) — feasibility completed on four E2 training subjects: DK40 regions moved to gray-matter voxels in 5–7 s each, 68 compact regions. charm's left cortex is thin in all 18 local MultiAxial (stroke) runs, so those region labels are unreliable. Training is not decided.
 
 - [Workbench Surface Display Defaults](workbench-surface-defaults.md) — both roles default to 1 voxel / smoothing 0.50; 116 tests and native existing-E2 3D rendering/reopening passed, without new inference. Saved custom views remain intact.
