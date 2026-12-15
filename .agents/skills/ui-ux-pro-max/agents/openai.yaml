@@ -1,0 +1,4 @@
+interface:
+  display_name: "UI/UX Pro Max"
+  short_description: "Explore palettes, UX patterns and PySide6 guidance"
+  default_prompt: "Use $ui-ux-pro-max to compare two visual directions for the Workbench inspector."

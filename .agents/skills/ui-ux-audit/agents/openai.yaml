@@ -1,0 +1,4 @@
+interface:
+  display_name: "Workbench UX Audit"
+  short_description: "Review study tasks and prioritize usability issues"
+  default_prompt: "Use $ui-ux-audit to audit the saved-study recovery flow and rank observed obstacles."

@@ -12,6 +12,26 @@ The latest received nineteen-page roadmap, [SRC-006](knowledge/references/module
 
 Start with the [knowledge map](knowledge/index.md) and [current state](knowledge/current.md). The English knowledge base records source revisions, requirements, decisions, open questions, and experiment evidence. Follow the [Obsidian setup guide](knowledge/playbooks/obsidian-setup.md) to open the same files as a vault.
 
+## Workbench UI skills for Codex
+
+Open a checkout containing [the shared skills](.agents/skills/) in Codex. The nine skills are scoped to this repository. No global installation is needed. Type `$` to choose one, or mention it directly, for example `$ui-visual-qa compare sign-in at 100% and 150% scale`. If newly added skills do not appear, restart Codex. See [Codex skill discovery](https://developers.openai.com/codex/skills/).
+
+| Goal | Skill |
+| --- | --- |
+| Compare visual directions with a local catalog | [`$ui-ux-pro-max`](.agents/skills/ui-ux-pro-max/SKILL.md) |
+| Capture a specific desktop window or region | [`$screenshot`](.agents/skills/screenshot/SKILL.md) |
+| Build or fix Qt layouts and controls | [`$pyside6-ui-design`](.agents/skills/pyside6-ui-design/SKILL.md) |
+| Plan Physician and Technical Team study workflows | [`$medical-ui-ux`](.agents/skills/medical-ui-ux/SKILL.md) |
+| Check screen sizes, scaling and clipping | [`$ui-visual-qa`](.agents/skills/ui-visual-qa/SKILL.md) |
+| Change 3D inspector behavior and camera controls | [`$vtk-3d-interface`](.agents/skills/vtk-3d-interface/SKILL.md) |
+| Maintain shared colors, type and component states | [`$design-system`](.agents/skills/design-system/SKILL.md) |
+| Improve transitions and progress feedback | [`$ui-animation`](.agents/skills/ui-animation/SKILL.md) |
+| Review a workflow and prioritize usability findings | [`$ui-ux-audit`](.agents/skills/ui-ux-audit/SKILL.md) |
+
+Catalog search runs locally with Python 3.11+. Synthetic sign-in captures use the [Workbench environment](tools/mri_prototype/README.md#run). Desktop capture depends on OS permissions and tools. Use synthetic examples and keep images, credentials and local settings out of Git. [D-005](knowledge/decisions/005-workbench-ui-skills.md) records upstream versions and licenses.
+
+For Workbench tests that simulate model setup or CHARM, use a writable temporary directory outside any Git checkout. If your home directory contains a `.git` folder, point the test process's `TMPDIR`, `TEMP` and `TMP` to such a directory. Keep the application output checks enabled.
+
 ## Module A scope
 
 Module A is a standalone head-modeling deliverable. It covers:

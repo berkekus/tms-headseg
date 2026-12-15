@@ -1,5 +1,9 @@
 # Knowledge Update Log
 
+## 2026-12-15
+
+- Added [D-005](decisions/005-workbench-ui-skills.md) and a [team guide](../README.md#workbench-ui-skills-for-codex) for nine repository-scoped Workbench UI skills, including local catalog search and synthetic sign-in captures.
+
 ## 2026-12-09
 
 - **Functional map intake**: Added Technical Workbench inspection of processed 3D maps on the paired T1 grid. Synthetic display and geometry rejection checks passed. Hospital data and the first clinical use case are pending. [Workflow](../tools/mri_prototype/README.md#inspect-a-processed-functional-map).

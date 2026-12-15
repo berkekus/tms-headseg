@@ -1,0 +1,4 @@
+interface:
+  display_name: "Workbench UI Animation"
+  short_description: "Implement interruptible Qt motion and progress"
+  default_prompt: "Use $ui-animation to make the welcome transition skippable without changing sign-in."
