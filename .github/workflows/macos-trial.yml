@@ -1,0 +1,45 @@
+name: Build macOS trial
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Numeric trial version (major.minor.patch)
+        type: string
+        required: true
+        default: '0.1.0'
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.14'
+      - name: Install build tools
+        run: |
+          python -m venv outputs/mac-venv
+          outputs/mac-venv/bin/python -m pip install -r packaging/macos/requirements.txt
+      - name: Build and check mounted DMG
+        env:
+          VERSION: ${{ inputs.version }}
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          source outputs/mac-venv/bin/activate
+          packaging/macos/build.sh "$VERSION"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: macOS-trial-arm64-${{ github.run_id }}
+          path: |
+            outputs/macos/*.dmg
+            outputs/macos/*.dmg.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

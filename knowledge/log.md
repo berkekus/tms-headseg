@@ -2,6 +2,7 @@
 
 ## 2026-12-15
 
+- Built the [Apple Silicon trial](../packaging/macos/README.md) in a fresh Python 3.14 environment. Local checks passed for the read-only DMG, ad hoc signature, synthetic T1 and functional overlay, both atlases, VTK geometry and Qt startup. The manual workflow has not run on GitHub. No release was published.
 - [EXP-012](experiments/workbench-atlas-ui.md) adds shared header and account controls, plus manual region confirmation and demo JSON checks.
 - Extended [EXP-012](experiments/workbench-atlas-ui.md) with native checks of camera direction, region focus and isolation, and slider preview behavior.
 - [EXP-012](experiments/workbench-atlas-ui.md) records the local MNI152 atlas example and checks of scrolling, camera controls, region selection and saved views. Hardware touchpad verification remains open.

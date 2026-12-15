@@ -1,0 +1,28 @@
+"""Adapt a private copy of the desktop entry points for the flat frozen bundle."""
+from pathlib import Path
+import sys
+
+source = Path(__file__).resolve().parents[2] / "tools/mri_prototype"
+target = Path(sys.argv[1])
+target.mkdir()
+home = 'Path.home() / "Library/Application Support/MRI Workbench Trial"'
+for module in source.glob("*.py"):
+    if module.name.startswith("test_"):
+        continue
+    code = module.read_text()
+    code = code.replace("Path(__file__).resolve().parents[1]", "Path(sys._MEIPASS)")
+    code = code.replace("Path(__file__).resolve().parents[3]", home)
+    code = code.replace('Path(__file__).resolve().parents[2] / "outputs/workbench/settings.json"',
+                        home + ' / "settings.json"')
+    if module.name == "launch.py":
+        code = code.replace("root = here.parents[1]", "root = here")
+    if module.name == "prototype.py":
+        marker = '    if "--smoke-test" in sys.argv:'
+        if marker not in code or 'app.setApplicationName("MRI Workbench")' not in code:
+            raise RuntimeError("Review the Workbench startup changes before packaging")
+        code = code.replace('app.setApplicationName("MRI Workbench")',
+                            'app.setApplicationName("MRI Workbench Trial")')
+        code = code.replace(marker, marker + '\n        from bundle_check import check\n        check(app, Window)')
+    if "Path(__file__).resolve().parents[" in code:
+        raise RuntimeError(f"Unresolved source tree dependency in {module.name}")
+    (target / module.name).write_text(code)
