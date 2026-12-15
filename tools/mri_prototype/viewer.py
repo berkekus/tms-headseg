@@ -5,8 +5,9 @@ import colorsys
 import numpy as np
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QPainter
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
+from visual_theme import ValueSlider
 from volume import slice_data
 
 
@@ -98,7 +99,7 @@ class SlicePanel(QFrame):
         layout.addLayout(heading)
         self.canvas = Canvas(directions)
         layout.addWidget(self.canvas, 1)
-        self.slider = QSlider(Qt.Orientation.Horizontal)
+        self.slider = ValueSlider(Qt.Orientation.Horizontal)
         self.slider.setAccessibleName(f"{title} slice")
         self.slider.setEnabled(False)
         self.slider.valueChanged.connect(self.refresh)

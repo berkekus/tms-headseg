@@ -2,6 +2,9 @@
 
 ## 2026-12-15
 
+- [EXP-012](experiments/workbench-atlas-ui.md) adds shared header and account controls, plus manual region confirmation and demo JSON checks.
+- Extended [EXP-012](experiments/workbench-atlas-ui.md) with native checks of camera direction, region focus and isolation, and slider preview behavior.
+- [EXP-012](experiments/workbench-atlas-ui.md) records the local MNI152 atlas example and checks of scrolling, camera controls, region selection and saved views. Hardware touchpad verification remains open.
 - Added [D-005](decisions/005-workbench-ui-skills.md) and a [team guide](../README.md#workbench-ui-skills-for-codex) for nine repository-scoped Workbench UI skills, including local catalog search and synthetic sign-in captures.
 
 ## 2026-12-09
@@ -20,6 +23,20 @@
 
 - **Region volume labels (feasibility)**: Added `tools/brain_regions/volume_labels.py` on branch `feat/k1-region-labels`. It moves charm's DK40 surface regions to gray-matter voxels; four E2 training subjects took 5–7 s each and gave 68 compact regions. charm's left cortex is thinner than the right in all 18 local MultiAxial runs, likely from left-hemisphere stroke lesions. E2 inherits it: on ten MultiAxial validation subjects the left/right gray-matter ratio is 0.93 for E2, 0.94 for charm, 1.01 for E1 and 1.05 for the reference. [EXP-011](experiments/region-volume-labels.md).
 - **Tissue + region training labels**: Added `tools/nnunet_prep/prepare_regions.py`; version 2 labels for 32 local E2 train/validation subjects (E2 tissues, 34 DK40 regions without hemisphere, ignore = 40). Three ways to correct the MultiAxial deficit in labels failed to isolate lesions; it remains a limitation. The laptop's 27 subjects were recovered from the Drive backup `out.zip`; version 3 has 59 subjects. K2 then sent the other 24; version 4 covers all 83 E2 subjects (67 train, 16 validation). [EXP-011](experiments/region-volume-labels.md).
+
+## 2026-11-20
+
+- **Interrupted video export completed:** regenerated the existing Physician walkthrough, verified all 6,701 frames at 60 fps / 111.68 seconds, and saved version 6 of the same deliverable. Matching-source and exact view-restoration assertions passed; no new inference or application-source change. [Evidence](experiments/workbench-demo-video-20261120.md#resumed-interrupted-export-and-delivered-version-6).
+
+- **Build-to-completion flow added to demo**: At the user's request, replaced the saved-study detour after **Build 3D view** with time-compressed E2 progress and 3D opening in the new study. Progress and 2:27 duration are sourced from a prior completed run on the exact same MRI; no new inference was started. Saved version 5 with finalized Turkish progress captions is 111.68 seconds at 1440 x 960 / 60 fps; all 6,701 frames decoded and saved-view restoration passed. [Evidence and provenance](experiments/workbench-demo-video-20261120.md).
+
+- **Accepted video; mouse motion slowed**: User selected the 60 fps Physician flow and requested slower mouse movements. Preserved the scene sequence/captions, increased cursor travel from 0.35 to 0.55 s and drag duration by 15%. Saved version 3 is 112.03 seconds, 1440 x 960 / 60 fps; all 6,722 frames decoded and saved-view restoration passed. No application-source change or new inference/training. [Evidence](experiments/workbench-demo-video-20261120.md).
+
+- **Reference-matched 60 fps Physician walkthrough**: User supplied the accessible local concept-video path and requested both new/saved-study flows. Produced and saved version 2: 97.78 seconds, 1440 x 960 / 60 fps, real application UI, disposable registration/sign-in, new MRI, saved E2/MNI152 results, 3D/atlas controls and named-view save/resume. All 5,867 frames decoded; the restored view exactly matched saved state. New inference attempts stopped at output-directory preflight; the final video explicitly uses existing results and preserves the guard. No application-source change or new inference/training. [Evidence](experiments/workbench-demo-video-20261120.md).
+
+- **Demo revised to a click walkthrough**: User rejected the promotional format and asked for at most two minutes of application steps, 3D settings and colored Brain regions. Saved a 73.75-second 1080p replacement with instructional cursor/click rings, real widget actions, surface-setting comparisons, and DK40/a2009s coloring plus region picking and M1/DLPFC highlights on the existing MNI152 example. All 885 frames decoded. No application-source change or new inference/training. [Revision evidence](experiments/workbench-demo-video-20261120.md).
+
+- **Current-interface introduction video**: Produced and saved a 73-second 1080p/24 fps H.264 MP4 with Turkish captions and no audio. Actual Workbench widgets/VTK footage uses public Ernie and an existing E2 prediction, with unchanged input hashes and an isolated demonstration profile. All 1,752 encoded frames decoded successfully. No application-source change, new inference/training or E3 test. [Evidence](experiments/workbench-demo-video-20261120.md).
 
 ## 2026-11-19
 

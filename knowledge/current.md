@@ -23,9 +23,23 @@ sources:
 
 # Current State
 
+## Workbench atlas review — 2026-12-15
+
+The local MNI152 demo supports DK40 and a2009s. Both workspaces now separate tissue, surface and region controls from camera reset. [EXP-012](experiments/workbench-atlas-ui.md) records 132 passing tests and native Windows checks. A Module B UI demo supports manual region confirmation and JSON export without fMRI. Physical touchpad and cross-platform review remain open.
+
 ## Functional map intake — 2026-12-09
 
 Technical Workbench can inspect a supplied 3D activation or connectivity map on its paired T1 grid. Synthetic verification covered left/right orientation, signed colors, threshold, opacity, and rejection of invalid inputs. The initial hospital handoff needs the matching T1 and either a documented processed map or a description of the available raw acquisition and protocol. Registration, functional target selection, and clinical evaluation remain separate. [Workflow](../tools/mri_prototype/README.md#inspect-a-processed-functional-map).
+
+## Current-interface demo video - 2026-11-20
+
+**Latest delivery (version 6):** resumed the interrupted local export using the existing Physician scenario. The completed MP4 is 111.68 seconds, 1440 x 960 / 60 fps, 35,175,787 bytes; all 6,701 frames decoded and exact saved-view restoration passed. Saved the replacement successfully. Same-MRI prior E2 replay, no new inference; primary captions Turkish with two English progress detail captions. User acceptance remains pending. [Resume evidence](experiments/workbench-demo-video-20261120.md#resumed-interrupted-export-and-delivered-version-6).
+
+**Latest requested revision—Build-to-result flow (Library version 5):** the Physician opens a new MRI, clicks **Build 3D view**, sees time-compressed E2 progress, and reviews the matching completed result in that same study. Turkish progress captions are finalized. The progress values and 2:27 elapsed time come from a previously completed E2 run on the exact same Ernie MRI; no new inference was started. The E2 result is not opened through **Open saved study**. The video is **111.68 seconds, 1440 x 960 / 60 fps**; all **6,701 frames decoded**, and exact saved-view restoration passed. The later saved-study scene is only for opening the atlas-compatible MNI152 example. The app output guard and existing source remain unchanged. [Production record and provenance](experiments/workbench-demo-video-20261120.md).
+
+The preceding accepted flow used the same registration, MRI, 3D controls, Brain regions and save/resume sequence, with slower cursor travel (0.55 s) and 3D drags (15% longer). Its version 3 lasted 112.03 seconds and all 6,722 frames decoded. [Prior revision evidence](experiments/workbench-demo-video-20261120.md#accepted-flow-slower-mouse-revision).
+
+The user rejected the initial promotional edit and requested a click walkthrough under two minutes, emphasizing 3D settings and colored Brain regions. Replaced it with a **73.75-second 1080p Turkish-captioned silent walkthrough**, showing an instructional cursor, actual widget actions, 3D controls and surface-setting comparisons. Brain regions explicitly switches from E2 to the existing atlas-compatible MNI152 model: DK40/a2009s coloring, region identification/visibility and M1/DLPFC highlighting are shown. All 885 video frames decoded successfully. No application-source change, new inference, training or E3 rehearsal occurred. The replacement was saved; user acceptance is pending. [Production and verification](experiments/workbench-demo-video-20261120.md).
 
 ## Surface display defaults — 2026-11-19
 

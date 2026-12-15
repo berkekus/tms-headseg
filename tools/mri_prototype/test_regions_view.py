@@ -9,8 +9,9 @@ from unittest import mock
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import numpy as np
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication, QCheckBox
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QCheckBox, QWidget
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mesh_viewer import MeshView, region_triangles, regions_module  # noqa: E402
@@ -121,6 +122,87 @@ class RegionViewTest(unittest.TestCase):
         self.view.region_atlas.setCurrentIndex(self.view.region_atlas.findData("HCP_MMP1"))
         self.view.region_atlas.setCurrentIndex(0)
         self.assertEqual(requested, ["HCP_MMP1", ""])
+
+    def test_search_selects_by_side_and_label_without_changing_visibility(self):
+        regions = fake_regions()
+        for hemi in regions.hemispheres:
+            hemi.names[2] = "superiorfrontal"
+        self.view.set_regions(regions)
+        view = self.view
+        view.region_search.setText("right superior frontal")
+        item = view.region_items["rh", 2]
+        self.assertEqual([i for i in view.region_items.values() if not i.isHidden()], [item])
+        self.assertEqual(item.text(), "Right superior frontal")
+        self.assertEqual(item.toolTip(), "Right superiorfrontal")
+        view.region_list.setCurrentItem(item)
+        self.assertEqual(view.selected_key, ("rh", 2))
+        self.assertFalse(view.hidden_regions)
+        view.region_search.setText("left M1")
+        self.assertIsNone(view.selected_key)
+        self.assertFalse(view.region_items["lh", 1].isHidden())
+        point = np.array([40., 0., 0.])
+        view.show_pick(point, view.region_at(point))
+        self.assertFalse(view.region_search.text())
+        self.assertIs(view.region_list.currentItem(), view.region_items["rh", 1])
+        view.region_list.currentItem().setCheckState(Qt.CheckState.Unchecked)
+        self.assertIsNone(view.selected_key)
+        self.assertIsNone(view.region_at(point))
+        view.set_regions(None)
+        self.assertEqual(view.region_atlas.currentData(), "")
+        self.assertNotIn("medial wall", view.region_hint.text())
+
+    def test_side_filter_isolate_and_show_all(self):
+        view = self.view
+        view.set_region_controls(True, "Ready")
+        view.set_regions(fake_regions())
+        view.side.setCurrentIndex(view.side.findData("rh"))
+        self.assertTrue(view.region_items["lh", 1].isHidden())
+        self.assertFalse(view.hidden_regions)
+        view.region_list.setCurrentItem(view.region_items["rh", 1])
+        view.isolate_button.click()
+        self.assertEqual(set(view.region_items) - view.hidden_regions, {("rh", 1)})
+        view.set_all_regions(True)
+        self.assertFalse(view.hidden_regions)
+        view.side.setCurrentIndex(1)
+        self.assertFalse(view.focus_button.isEnabled())
+
+    def test_manual_demo_only_exports_confirmed_region(self):
+        view = self.view
+        view.set_region_controls(True, "Ready")
+        view.set_regions(fake_regions())
+        view.demo_toggle.click()
+        self.assertFalse(view.confirm_demo.isEnabled())
+        view.region_list.setCurrentItem(view.region_items["rh", 2])
+        view.confirm_demo.click()
+        view.region_list.setCurrentItem(view.region_items["lh", 1])
+        self.assertEqual(view.demo_selection["hemisphere"], "rh")
+        self.assertFalse(view.demo_selection["fmri_used"])
+        view.confirm_demo.click()
+        self.assertEqual(view.demo_selection["hemisphere"], "lh")
+        view.set_regions(None)
+        self.assertIsNone(view.demo_selection)
+
+    def test_small_click_motion_picks_but_a_returning_drag_does_not(self):
+        canvas = QWidget()
+        self.addCleanup(canvas.close)
+        canvas.resize(240, 180)
+        canvas.show()
+        self.app.processEvents()
+        self.view.canvas = canvas
+        self.view.region_actors = [object()]
+        canvas.installEventFilter(self.view)
+        point = canvas.rect().center()
+        button = Qt.MouseButton.LeftButton
+        with mock.patch.object(self.view, "pick_at") as pick:
+            QTest.mousePress(canvas, button, pos=point)
+            QTest.mouseRelease(canvas, button, pos=point + QPoint(2, 1))
+            pick.assert_called_once()
+            QTest.mousePress(canvas, button, pos=point)
+            QTest.mouseMove(canvas, point + QPoint(QApplication.startDragDistance() + 1, 0))
+            QTest.mouseRelease(canvas, button, pos=point)
+            QTest.mouseClick(canvas, button, Qt.KeyboardModifier.ShiftModifier, point)
+            pick.assert_called_once()
+        self.view.canvas = None
 
     def test_highlight_uses_target_colors(self):
         regions = fake_regions()

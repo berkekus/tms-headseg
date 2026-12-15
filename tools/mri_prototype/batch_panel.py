@@ -7,7 +7,7 @@ import time
 
 from PySide6.QtCore import QTimer, Qt, QUrl, Signal
 from PySide6.QtWidgets import (
-    QAbstractItemView, QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout,
+    QAbstractItemView, QApplication, QFileDialog, QFormLayout,
     QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QProgressBar,
     QMessageBox, QPushButton, QVBoxLayout, QWidget,
 )
@@ -16,7 +16,7 @@ from PySide6.QtGui import QDesktopServices
 from batch_runner import MULTIAXIAL_ASSIGNMENT, BatchJob, BatchRunner, batch, command_prefix, log_snapshot, read_cases, untracked_runs
 from installation import find_charm
 from time_estimates import duration, queued_batch_estimate
-from visual_theme import compact_action, compact_choice, paint_disclosure
+from visual_theme import Choice, RowCheckBox, compact_action, compact_choice, paint_disclosure
 
 
 class BatchPanel(QWidget):
@@ -53,7 +53,7 @@ class BatchPanel(QWidget):
         self.inputs = QWidget()
         form = QFormLayout(self.inputs)
         form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
-        self.owner = QComboBox()
+        self.owner = Choice()
         self.owner.setAccessibleName("Batch owner")
         self.owner.addItems(["K2", "K1"])
         compact_choice(self.owner)
@@ -117,7 +117,7 @@ class BatchPanel(QWidget):
         self.table.currentRowChanged.connect(self.select_case)
         layout.addWidget(self.table)
         tools = QHBoxLayout()
-        self.follow = QCheckBox("Follow active case")
+        self.follow = RowCheckBox("Follow active case")
         self.follow.setChecked(True)
         self.report_button = QPushButton("Open selected report")
         self.report_button.setEnabled(False)
