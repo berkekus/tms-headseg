@@ -13,7 +13,8 @@ from unittest.mock import patch
 
 import nibabel as nib
 import numpy as np
-from PySide6.QtCore import QCoreApplication, QEvent, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt
+from PySide6.QtTest import QTest
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QInputDialog, QMessageBox, QPushButton, QStyle, QStyleOptionButton
 
@@ -187,6 +188,28 @@ class WorkspaceTests(unittest.TestCase):
         self.assertIsNone(session.window)
         self.assertIs(session.dialog.stack.currentWidget(), session.dialog.selection)
 
+    def test_account_tap_and_window_controls(self):
+        login = SignIn(self.store, animate=False)
+        self.addCleanup(self.close_login, login)
+        login.show()
+        QApplication.processEvents()
+        self.assertFalse(login.isMaximized())
+        self.assertTrue(login.windowFlags() & Qt.WindowType.WindowMaximizeButtonHint)
+        login.display.full.click()
+        self.assertTrue(login.isFullScreen())
+        QTest.keyClick(login, Qt.Key.Key_Escape)
+        self.assertFalse(login.isFullScreen())
+        login.display.theme.click()
+        self.addCleanup(login.display.theme.click)
+        QTest.mouseClick(login.signup_buttons["physician"], Qt.MouseButton.LeftButton)
+        QApplication.processEvents()
+        form = login.stack.currentWidget().findChild(AccountForm)
+        form.password.setText("mismatch")
+        QTest.mousePress(form.create_button, Qt.MouseButton.LeftButton, pos=QPoint(1, 10))
+        QTest.mouseRelease(form.create_button, Qt.MouseButton.LeftButton, pos=QPoint(-2, 11))
+        self.assertEqual(form.error.property("notice"), "error")
+        self.assertTrue(form.error.isVisible())
+
     def test_signup_returns_to_sign_in_with_the_correct_role(self):
         store = WorkspaceStore(self.root / "empty")
         password = "demo1234"
@@ -225,6 +248,13 @@ class WorkspaceTests(unittest.TestCase):
                 self.assertEqual(login.role, role)
                 self.assertEqual(login.username.text(), name)
                 self.assertFalse(login.password.text())
+                self.assertEqual(login.error.property("notice"), "success")
+                login.password.setText("wrong-password")
+                login.submit.click()
+                self.assertEqual(login.error.property("notice"), "error")
+                self.assertFalse(login.submit.isEnabled())
+                login.retry_timer.stop()
+                login.retry_timer.timeout.emit()
                 login.password.setText(password)
                 login.submit.click()
                 self.assertEqual(login.account.role, role)

@@ -11,7 +11,10 @@ from unittest.mock import patch
 
 import nibabel as nib
 import numpy as np
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
+from mesh_viewer import MeshView
 
 import model
 from prototype import Window
@@ -164,6 +167,50 @@ class E1ModelTests(unittest.TestCase):
         self.assertEqual(window.head_model.surface_step, 4)
         self.assertTrue(window.error_banner.isHidden())
 
+    def test_scrolling_over_controls_moves_the_panel_without_changing_values(self):
+        view = MeshView()
+        self.addCleanup(view.close)
+        view.set_model(self.load())
+        view.resize(820, 290)
+        view.show()
+        self.app.processEvents()
+        for tab, widget, read in ((0, view.sliders[1], view.sliders[1].value),
+                                  (1, view.detail, view.detail.currentIndex),
+                                  (1, view.smoothing, view.smoothing.value)):
+            view.inspector.setCurrentIndex(tab)
+            scroll = view.inspector.currentWidget()
+            scroll.verticalScrollBar().setValue(0)
+            self.app.processEvents()
+            widget.setFocus()
+            self.app.processEvents()
+            before, offset = read(), scroll.verticalScrollBar().value()
+            pos = widget.mapTo(view, widget.rect().center())
+            self.assertIs(view.childAt(pos), widget if widget is not view.smoothing else widget.lineEdit())
+            QTest.wheelEvent(view.windowHandle(), pos, QPoint(0, -120))
+            self.app.processEvents()
+            self.assertEqual(read(), before)
+            self.assertGreater(scroll.verticalScrollBar().value(), offset)
+
+    def test_tissue_row_and_track_respond_to_taps_and_keyboard(self):
+        view = MeshView()
+        self.addCleanup(view.close)
+        view.set_model(self.load())
+        view.show()
+        self.app.processEvents()
+        check, slider = view.checks[1], view.sliders[1]
+        pos = QPoint(check.width() - 5, check.height() // 2)
+        QTest.mouseClick(check, Qt.MouseButton.LeftButton, pos=pos)
+        self.assertFalse(check.isChecked())
+        self.assertFalse(slider.isEnabled())
+        QTest.mouseClick(check, Qt.MouseButton.LeftButton, pos=pos)
+        self.assertTrue(slider.isEnabled())
+        QTest.mouseClick(slider, Qt.MouseButton.LeftButton, pos=slider.rect().center())
+        self.assertAlmostEqual(slider.value(), 50, delta=1)
+        previous = slider.value()
+        QTest.keyClick(slider, Qt.Key.Key_Right)
+        self.assertEqual(slider.value(), previous + 1)
+        self.assertFalse(view.inspector.isAncestorOf(view.reset_button))
+
     def test_surface_and_tissue_controls_remain_reachable_in_a_short_window(self):
         window = Window()
         self.addCleanup(window.close)
@@ -174,10 +221,13 @@ class E1ModelTests(unittest.TestCase):
         # Check sidebar layout without initializing native OpenGL in this suite.
         with patch.object(window.mesh_view, "ensure_renderer"):
             window.tabs.setCurrentIndex(2)
-        scroll = window.mesh_view.controls_scroll
+        inspector = window.mesh_view.inspector
         self.app.processEvents()
         for control in (window.mesh_view.detail, window.mesh_view.smoothing,
                         window.mesh_view.detail_button, window.mesh_view.sliders[5]):
+            inspector.setCurrentIndex(0 if control is window.mesh_view.sliders[5] else 1)
+            self.app.processEvents()
+            scroll = inspector.currentWidget()
             scroll.ensureWidgetVisible(control)
             self.app.processEvents()
             point = control.mapTo(scroll.viewport(), control.rect().center())

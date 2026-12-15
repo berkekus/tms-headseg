@@ -8,8 +8,8 @@ from tempfile import TemporaryDirectory
 from PySide6.QtCore import QElapsedTimer, QObject, QStandardPaths, QThread, QTimer, Qt, Signal
 from PySide6.QtGui import QAction, QActionGroup
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QMenu,
-    QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSizePolicy, QSlider,
+    QApplication, QDialog, QDialogButtonBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QMenu,
+    QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSizePolicy,
     QStackedWidget, QTabWidget, QToolButton, QVBoxLayout, QWidget,
 )
 
@@ -24,7 +24,8 @@ from mesh_viewer import MeshView, configure_surface_format
 from inference_panel import InferencePanel
 from inference_runner import validate_model_files, validate_output_folder
 from batch_panel import BatchPanel
-from visual_theme import apply_light_theme, bind_disclosure, center_page_content, centered_page, compact_action, refresh_style, stylesheet
+from visual_theme import DisplayControls, dismiss_button, notice_icon, style_notice_icon, set_message, ValueSlider, NumberField, RowCheckBox
+from visual_theme import apply_light_theme, center_page_content, centered_page, compact_action, refresh_style
 
 from headmodel.build_model import build_model
 from physician_workspace import PhysicianWorkspace
@@ -75,7 +76,7 @@ class Window(LauncherWindow):
         self.store, self.account = store, account
         self.switching_account = False
         self.next_workspace = "choose"
-        self.setWindowTitle("MRI Workbench · TMS HeadSeg prototype")
+        self.setWindowTitle("MRI Workbench")
         self.resize(1440, 900)
         self.setMinimumSize(1100, 740)
         root = QWidget()
@@ -93,20 +94,30 @@ class Window(LauncherWindow):
         subtitle.setWordWrap(True)
         subtitle.setObjectName("subtitle")
         brand.addWidget(subtitle)
+        self.header_subtitle = subtitle
         header.addLayout(brand, 1)
-        header.addStretch()
-        self.open_e1_button = QPushButton("Open saved result…")
-        self.open_e1_button.setToolTip("Choose an MRI and its saved segmentation. This does not run the model.")
-        self.open_e1_button.clicked.connect(self.choose_e1_prediction)
-        header.addWidget(self.open_e1_button)
-        self.e1_assume_mm = QCheckBox("E1: assume mm")
+        def file_menu(title):
+            button = QToolButton()
+            button.setObjectName("importOptions")
+            button.setText(title)
+            button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+            menu = QMenu(button)
+            button.setMenu(menu)
+            header.addWidget(button)
+            return button, menu
+
+        self.open_files, self.open_menu = file_menu("Open")
+        self.export_files, self.export_menu = file_menu("Export")
+        self.open_button = self.open_menu.addAction("MRI...", self.choose_mri)
+        self.open_model_button = self.open_menu.addAction("Head model folder...", self.choose_model)
+        self.open_e1_button = self.open_menu.addAction("Saved segmentation...", self.choose_e1_prediction)
+        self.open_e1_button.setToolTip("Choose an MRI and its saved segmentation.")
+        self.e1_assume_mm = RowCheckBox("E1: assume mm")
         self.e1_assume_mm.setToolTip("Explicitly treat unknown MRI/prediction units as millimetres for this E1 display only. Original files stay unchanged; physical scale remains unverified.")
         self.e1_assume_mm.setParent(root)
         self.e1_assume_mm.hide()
-        self.import_options_button = QToolButton()
-        self.import_options_button.setObjectName("importOptions")
-        menu = QMenu(self.import_options_button)
-        self.import_menu = menu
+        self.import_options_button = self.open_files
+        menu = self.import_menu = self.open_menu.addMenu("Segmentation units")
         menu.setToolTipsVisible(True)
         choices = QActionGroup(menu)
         choices.setExclusive(True)
@@ -121,28 +132,20 @@ class Window(LauncherWindow):
         self.e1_assume_mm.toggled.connect(self.refresh_import_options)
         menu.aboutToShow.connect(lambda: self.import_menu_state(True))
         menu.aboutToHide.connect(lambda: self.import_menu_state(False))
-        self.import_options_button.setMenu(menu)
-        self.import_options_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.refresh_import_options()
-        header.addWidget(self.import_options_button)
-        header.addSpacing(12)
-        badge = QLabel("LOCAL PROTOTYPE")
-        badge.setObjectName("badge")
-        header.addWidget(badge)
         layout.addLayout(header)
         # Reserve one stable slot: messages must not move tabs or hide recovery controls.
         self.notifications = QStackedWidget()
-        self.notifications.setFixedHeight(112)
+        self.notifications.setFixedHeight(88)
         layout.addWidget(self.notifications)
         self.ready_banner = QWidget()
         ready_layout = QVBoxLayout(self.ready_banner)
         ready_layout.setContentsMargins(10, 8, 10, 8)
         ready_layout.setSpacing(4)
         ready_layout.setAlignment(Qt.AlignmentFlag.AlignVCenter)
-        ready_layout.addWidget(QLabel("Ready for visual inspection"))
-        ready_hint = QLabel("Choose a task below to get started. Review the images and result before using them.")
-        ready_hint.setWordWrap(True)
-        ready_layout.addWidget(ready_hint)
+        self.ready_hint = QLabel("Open an MRI or an existing result to start.")
+        self.ready_hint.setWordWrap(True)
+        ready_layout.addWidget(self.ready_hint)
         self.notifications.addWidget(self.ready_banner)
         self.error_banner = QWidget()
         self.error_banner.setObjectName("errorBanner")
@@ -159,7 +162,7 @@ class Window(LauncherWindow):
         self.error_details_button = QPushButton("Details…")
         self.error_details_button.clicked.connect(self.show_error_details)
         self.error_details_button.hide()
-        self.dismiss_error_button = QPushButton("Dismiss")
+        self.dismiss_error_button = dismiss_button()
         self.dismiss_error_button.clicked.connect(self.clear_task_error)
         self.error_message = QLabel()
         self.error_message.setTextFormat(Qt.TextFormat.PlainText)
@@ -171,6 +174,7 @@ class Window(LauncherWindow):
         self.error_recovery.setWordWrap(True)
         error_copy.addWidget(self.error_message)
         error_copy.addWidget(self.error_recovery)
+        error_layout.addWidget(notice_icon("error"))
         error_layout.addLayout(error_copy, 1)
         error_layout.addWidget(self.error_details_button)
         error_layout.addWidget(self.dismiss_error_button)
@@ -191,20 +195,28 @@ class Window(LauncherWindow):
         self.notifications.addWidget(self.activity_banner)
         self.result_banner = QWidget()
         self.result_banner.setObjectName("resultBanner")
-        result_layout = QVBoxLayout(self.result_banner)
-        result_heading = QHBoxLayout()
+        result_layout = QHBoxLayout(self.result_banner)
+        result_layout.setContentsMargins(12, 5, 12, 5)
+        result_layout.setSpacing(12)
         self.result_title = QLabel()
+        self.result_title.setObjectName("cardTitle")
         self.result_title.setTextFormat(Qt.TextFormat.PlainText)
-        result_heading.addWidget(self.result_title, 1)
-        self.dismiss_result_button = QPushButton("Dismiss")
+        self.result_icon = notice_icon("success")
+        result_layout.addWidget(self.result_icon)
+        result_copy = QVBoxLayout()
+        result_copy.setSpacing(1)
+        result_copy.addStretch()
+        result_copy.addWidget(self.result_title)
+        result_layout.addLayout(result_copy, 1)
+        self.dismiss_result_button = dismiss_button()
         self.dismiss_result_button.clicked.connect(lambda: self.notifications.setCurrentWidget(self.ready_banner))
-        result_heading.addWidget(self.dismiss_result_button)
-        result_layout.addLayout(result_heading)
         self.result_message = QLabel()
         self.result_message.setWordWrap(True)
         self.result_message.setTextFormat(Qt.TextFormat.PlainText)
         self.result_message.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        result_layout.addWidget(self.result_message)
+        result_copy.addWidget(self.result_message)
+        result_copy.addStretch()
+        result_layout.addWidget(self.dismiss_result_button)
         self.notifications.addWidget(self.result_banner)
         self.notifications.setCurrentWidget(self.ready_banner)
         self.activity_clock = QElapsedTimer()
@@ -232,37 +244,11 @@ class Window(LauncherWindow):
         sidebar_column.setFixedWidth(285)
         sidebar_layout = QVBoxLayout(sidebar_column)
         sidebar_layout.setContentsMargins(0, 0, 0, 0)
-        self.open_button = QPushButton("Open MRI…")
-        self.open_button.setObjectName("primary")
-        self.open_button.clicked.connect(self.choose_mri)
-        sidebar_layout.addWidget(self.open_button)
-        self.open_model_button = QPushButton("Open model folder…")
-        self.open_model_button.clicked.connect(self.choose_model)
-        sidebar_layout.addWidget(self.open_model_button)
-        more_actions = self.more_file_actions = QPushButton("More file actions ▸")
-        more_actions.setCheckable(True)
-        controls.addWidget(more_actions)
-        extra_actions = QWidget()
-        extra_layout = QVBoxLayout(extra_actions)
-        extra_layout.setContentsMargins(0, 0, 0, 0)
-        controls.addWidget(extra_actions)
-        extra_actions.hide()
-        more_actions.toggled.connect(extra_actions.setVisible)
-        bind_disclosure(more_actions, "More file actions")
-        extra_actions.setObjectName("disclosureBody")
-        extra_layout.setContentsMargins(10, 8, 10, 8)
-        self.existing_report_button = QPushButton("Open model report")
-        self.existing_report_button.clicked.connect(self.open_head_report)
-        extra_layout.addWidget(self.existing_report_button)
-        self.export_button = QPushButton("Export head model…")
-        self.export_button.clicked.connect(self.choose_export)
-        extra_layout.addWidget(self.export_button)
-        self.example_button = QPushButton("Use Ernie example")
-        self.example_button.clicked.connect(self.load_ernie)
-        extra_layout.addWidget(self.example_button)
-        self.selected_button = QPushButton("Load T1 selected in CHARM tab")
-        self.selected_button.clicked.connect(lambda: self.load_mri(self.t1.text()))
-        extra_layout.addWidget(self.selected_button)
+        self.open_menu.addSeparator()
+        self.existing_report_button = self.open_menu.addAction("Model report", self.open_head_report)
+        self.example_button = self.open_menu.addAction("Ernie example", self.load_ernie)
+        self.selected_button = self.open_menu.addAction("T1 selected in CHARM", lambda: self.load_mri(self.t1.text()))
+        self.export_button = self.export_menu.addAction("Head model...", self.choose_export)
         self.source = QLabel("Open a 3D NIfTI scan to inspect its anatomy before processing.")
         self.source.setWordWrap(True)
         self.source.setTextFormat(Qt.TextFormat.PlainText)
@@ -288,12 +274,12 @@ class Window(LauncherWindow):
         display.addWidget(QLabel("Orange: positive · Blue: negative"))
         self.functional_threshold_label = QLabel()
         display.addWidget(self.functional_threshold_label)
-        self.functional_threshold = QSlider(Qt.Orientation.Horizontal)
+        self.functional_threshold = ValueSlider(Qt.Orientation.Horizontal)
         self.functional_threshold.setRange(0, 100)
         self.functional_threshold.setAccessibleName("Functional map minimum absolute value, percent of peak")
         display.addWidget(self.functional_threshold)
         display.addWidget(QLabel("Functional map opacity"))
-        self.functional_opacity = QSlider(Qt.Orientation.Horizontal)
+        self.functional_opacity = ValueSlider(Qt.Orientation.Horizontal)
         self.functional_opacity.setRange(0, 100)
         self.functional_opacity.setValue(60)
         self.functional_opacity.setAccessibleName("Functional map opacity")
@@ -304,9 +290,9 @@ class Window(LauncherWindow):
         functional_layout.addWidget(self.functional_controls)
         controls.addWidget(self.functional_panel)
         controls.addSpacing(14)
-        self.level = QDoubleSpinBox()
+        self.level = NumberField()
         self.level.setRange(-1e12, 1e12)
-        self.width = QDoubleSpinBox()
+        self.width = NumberField()
         self.width.setRange(.001, 1e12)
         self.width.setDecimals(3)
         controls.addWidget(QLabel("Brightness"))
@@ -328,8 +314,11 @@ class Window(LauncherWindow):
         self.clear_button = QPushButton("Remove overlay")
         self.clear_button.clicked.connect(self.clear_overlay)
         controls.addWidget(self.clear_button)
-        controls.addWidget(QLabel("Overlay opacity"))
-        self.opacity = QSlider(Qt.Orientation.Horizontal)
+        self.overlay_title = QLabel("Overlay opacity")
+        self.overlay_title.setObjectName("subtitle")
+        self.overlay_title.setWordWrap(True)
+        controls.addWidget(self.overlay_title)
+        self.opacity = ValueSlider(Qt.Orientation.Horizontal)
         self.opacity.setRange(0, 100)
         self.opacity.setValue(40)
         self.opacity.setAccessibleName("Tissue overlay opacity")
@@ -445,9 +434,10 @@ class Window(LauncherWindow):
         self.reference_shell = centered_page(self.reference_page)
         self.tabs.addTab(self.reference_shell, "Reference tools")
         self.mesh_view = MeshView()
+        self.demo_export = self.export_menu.addAction("Module B demo selection (JSON)...", self.export_demo)
+        self.mesh_view.demo_changed.connect(self.update_demo_export)
         self.mesh_view.detail_requested.connect(self.change_surface_detail)
         self.mesh_view.regions_requested.connect(self.change_regions)
-        self.mesh_view.region_picked.connect(lambda name: self.feedback.setText(f"Brain region · {name}"))
         self.tabs.addTab(self.mesh_view, "3D view")
         self.inference = InferencePanel(technical=account is None or account.role == "technical")
         self.inference_scroll = QScrollArea()
@@ -469,9 +459,13 @@ class Window(LauncherWindow):
         self.inference.completed.connect(self.inference_completed)
         self.tabs.currentChanged.connect(self.tab_changed)
         self.model_button.setText("Open 3D mesh in Gmsh")
-        self.feedback = QLabel("Choose a task above to get started.")
+        self.feedback = QLabel()
+        self.feedback.setObjectName("footerMessage")
         self.feedback.setFixedHeight(20)
-        self.feedback.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        policy = QSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        policy.setRetainSizeWhenHidden(True)
+        self.feedback.setSizePolicy(policy)
+        self.notifications.currentChanged.connect(self.update_feedback_visibility)
         self.feedback.setToolTip("Additional workflow details; select Details in the notification for the full error.")
         self.feedback.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.feedback)
@@ -481,9 +475,9 @@ class Window(LauncherWindow):
         self.functional_threshold.valueChanged.connect(self.refresh_slices)
         self.functional_opacity.valueChanged.connect(self.refresh_slices)
         for panel in self.panels:
-            panel.slider.valueChanged.connect(self.refresh_slices)
+            panel.slider.valueChanged.connect(lambda index, axis=panel.axis: self.mesh_view.move_plane(axis, index))
         self.update_controls()
-        self.setStyleSheet(stylesheet())
+        self.display = DisplayControls(self, header)
         if account is not None:
             self.configure_workspace(header, layout)
 
@@ -505,7 +499,10 @@ class Window(LauncherWindow):
                 if key in setup:
                     field.setText(setup[key])
         account_button = self.account_button = QToolButton()
-        account_button.setText(f"{ROLES[self.account.role]} · {self.account.username}")
+        identity = f"{ROLES[self.account.role]} / {self.account.username}"
+        account_button.setToolTip(identity)
+        account_button.setAccessibleName(identity)
+        account_button.setText(account_button.fontMetrics().elidedText(identity, Qt.TextElideMode.ElideRight, 155))
         account_button.setObjectName("importOptions")
         account_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(account_button)
@@ -600,11 +597,12 @@ class Window(LauncherWindow):
         assumed = self.e1_assume_mm.isChecked()
         self.standard_import_action.setChecked(not assumed)
         self.assume_import_action.setChecked(assumed)
-        self.import_options_button.setText("Import options · Assume mm" if assumed else "Import options · Standard")
+        self.open_files.setText("Open (assume mm)" if assumed else "Open")
+        self.import_menu.setTitle("Segmentation units - " + ("assume mm" if assumed else "standard"))
         self.import_options_button.setProperty("attention", assumed)
         self.import_options_button.setToolTip(
             "Optional. Current choice: assume mm for older E1 files; physical scale is unverified."
-            if assumed else "Optional. Standard reads units from the MRI file. Open this menu only to change that choice.")
+            if assumed else "Open an MRI, model folder or saved result. Standard units come from the MRI header.")
         refresh_style(self.import_options_button)
 
     def import_menu_state(self, opened):
@@ -633,6 +631,9 @@ class Window(LauncherWindow):
                         self.welcome_open_button, self.welcome_saved_button, self.welcome_generate_button,
                         self.welcome_model_button, self.welcome_example_button):
             control.setEnabled(not busy)
+        self.ready_hint.setText("Open an MRI or an existing result to start." if self.volume is None else
+                                "Check the model against the MRI slices." if self.head_model is not None else
+                                "Review the slices before building a 3D view.")
         self.sidebar_column.setVisible(self.volume is not None)
         self.preview_stack.setCurrentWidget(self.slice_container if self.volume is not None else self.welcome)
         batch_external = self.batch is not None and self.batch.external_active
@@ -649,8 +650,11 @@ class Window(LauncherWindow):
             control.setEnabled(self.volume is not None)
         self.clear_button.setEnabled(self.overlay is not None and not busy)
         self.opacity.setEnabled(self.overlay is not None)
+        self.overlay_title.setText("Overlay opacity" if self.overlay is not None else "Opacity · open a tissue overlay first")
         self.existing_report_button.setEnabled(self.head_model is not None and self.head_model.report is not None and not busy)
         self.export_button.setEnabled(self.export_source is not None and not busy)
+        self.open_files.setEnabled(not busy)
+        self.update_demo_export()
         if self.inference is not None:
             self.inference.set_available(self.task is None and not self.timer.isActive()
                                          and not self.batch.busy and not batch_external)
@@ -721,14 +725,23 @@ class Window(LauncherWindow):
         if step == current.surface_step and smoothing == current.surface_smoothing:
             return
         self.feedback.setText("Rebuilding display surfaces from the saved segmentation…")
-        def loaded(model):
+        with_regions = self.mesh_view.regions is not None and current.regions_source is not None
+
+        def rebuild():
+            model = load_e1_model(current.volume.path, current.labels[0], assume_mm=current.units_assumed,
+                                  surface_step=step, surface_smoothing=smoothing)
+            return model, load_predicted_regions(model) if with_regions else None
+
+        def loaded(data):
+            model, regions = data
+            previous = self.mesh_view.view_state() if regions is not None else None
             self.head_model = model
             self.mesh_view.replace_model(model)
+            if previous is not None:
+                self.mesh_view.restore_view(previous, regions)
             detail = "Auto" if step is None else f"{step} voxel" + ("s" if step != 1 else "")
-            self.feedback.setText(f"3D preview updated · {detail} · smoothing {smoothing:.2f}. Saved segmentation unchanged.")
-        self.run_task(lambda: load_e1_model(current.volume.path, current.labels[0],
-                                           assume_mm=current.units_assumed, surface_step=step,
-                                           surface_smoothing=smoothing), loaded,
+            self.feedback.setText(f"Preview updated · {detail} · smoothing {smoothing:.2f}. Saved labels unchanged.")
+        self.run_task(rebuild, loaded,
                       error_title="Surface detail could not be updated",
                       recovery="The previous preview is still open. Try a coarser voxel step or less smoothing, then apply again.",
                       activity="Updating 3D surface detail and smoothing")
@@ -737,32 +750,39 @@ class Window(LauncherWindow):
         """Color charm's cortex with an atlas, or an E4 result's predicted regions, computed in the background;
         an empty atlas removes it."""
         model = self.head_model
-        if atlas and model is not None and model.kind == "e1" and model.regions_source is not None and atlas == "DK40":
-            def shown(regions):
-                self.mesh_view.set_regions(regions)
-                self.feedback.setText(f"Brain regions · E4 prediction · {len(regions.regions())} regions on the predicted "
-                                      "brain surface. Click the cortex to name a region.")
-            self.feedback.setText("Building the predicted brain regions…")
-            self.run_task(lambda: load_predicted_regions(model), shown,
-                          error_title="Brain regions could not be colored",
-                          recovery="Check that the E4 result folder still has prediction_regions.nii.gz and "
-                                   "region_labels.json, then choose DK40 again.",
-                          activity="Coloring brain regions")
+        view = self.mesh_view
+        if self.busy:
+            view.sync_atlas()
             return
-        if not atlas or model is None or model.kind != "simnibs":
-            self.mesh_view.set_regions(None)
+        if not atlas or model is None:
+            view.set_regions(None)
+            self.feedback.setText("Atlas off. Use Tissues to change the visible layers.")
+            self.notifications.setCurrentWidget(self.ready_banner)
             return
-        from mesh_viewer import regions_module
-        subject_regions = regions_module().subject_regions
+        predicted = model.kind == "e1" and model.regions_source is not None and atlas == "DK40"
+        if not predicted and model.kind != "simnibs":
+            view.sync_atlas()
+            return
+
+        def load():
+            if predicted:
+                return load_predicted_regions(model)
+            from mesh_viewer import regions_module
+            return regions_module().subject_regions(model.directory, atlas)
+
         def loaded(regions):
-            self.mesh_view.set_regions(regions)
-            self.feedback.setText(f"Brain regions · {atlas} · {len(regions.regions())} regions on charm's pial surface. "
-                                  "Click the cortex to name a region.")
-        self.feedback.setText(f"Mapping the {atlas} atlas onto the cortex…")
-        self.run_task(lambda: subject_regions(model.directory, atlas), loaded,
-                      error_title="Brain regions could not be colored",
-                      recovery="Check that SimNIBS 4 is installed and the folder has charm surfaces, then choose the atlas again.",
-                      activity="Coloring brain regions")
+            view.set_regions(regions)
+            source = "E4 prediction" if predicted else atlas
+            self.feedback.setText(f"{source} · {len(view.region_items)} regions. Select a name or click the brain.")
+
+        def failed(_):
+            view.sync_atlas()
+            view.region_hint.setText("Could not load this atlas. Choose another or try again.")
+
+        self.run_task(load, loaded, on_error=failed, error_title="Could not show brain regions",
+                      recovery=("Check the E4 region files and retry." if predicted else
+                                "Check the model’s cortical surfaces and atlas files."),
+                      activity="Loading brain regions")
 
     def clear_model(self):
         self.head_model = None
@@ -797,9 +817,30 @@ class Window(LauncherWindow):
             if model.units_assumed:
                 self.metadata.setText(self.metadata.text() + "\nMRI/prediction units assumed mm · physical scale unverified")
             export = "" if model.export_source else "Export needs MRI and prediction units stated in their headers. "
-            self.feedback.setText("Segmentation ready · review the MRI images or open 3D view. " + export + model.geometry_note)
+            self.feedback.setText("Segmentation ready. Check the result against the MRI. " + export + ("Scale unverified · assumed mm." if model.units_assumed else ""))
         else:
-            self.feedback.setText(" ".join(("Model ready · review the MRI images or open 3D view. Check that the model and MRI line up.", *model.notes)))
+            self.feedback.setText(" ".join(("Model ready. Check that the surfaces match the MRI.", *model.notes)))
+
+    def update_demo_export(self):
+        self.demo_export.setEnabled(self.mesh_view.demo_selection is not None and not self.busy)
+        self.export_files.setEnabled(not self.busy and (self.demo_export.isEnabled() or self.export_source is not None))
+        self.export_files.setToolTip("Export a head model or confirmed demo selection." if self.export_files.isEnabled()
+                                     else "Build an exportable model or confirm a Module B demo region first.")
+
+    def export_demo(self):
+        import json
+        selection = self.mesh_view.demo_selection
+        if self.busy or selection is None:
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "Save demo selection", "module-b-demo.json", "JSON (*.json)")
+        if not path:
+            return
+        try:
+            Path(path).write_text(json.dumps(selection, indent=2), encoding="utf-8")
+        except OSError as error:
+            self.show_notice("error", "Selection could not be saved", str(error))
+        else:
+            self.show_notice("success", "Demo selection saved", Path(path).name)
 
     def choose_export(self):
         path, _ = QFileDialog.getSaveFileName(self, "Name a new folder for the exported model", str(Path.home() / "head_model"))
@@ -869,12 +910,32 @@ class Window(LauncherWindow):
         dialog.exec()
         dialog.deleteLater()
 
+    def update_feedback_visibility(self):
+        # Avoid repeating the same message in the banner and footer.
+        self.feedback.setVisible(self.notifications.currentWidget() is self.ready_banner
+                                 and (self.physician is None or self.volume is not None))
+
     def show_notice(self, level, title, message, *, recovery=""):
         if level == "error":
             first_line = message.strip().partition("\n")[0].strip()
-            summary = first_line if len(first_line) <= 150 else first_line[:147].rstrip() + "…"
+            summary = first_line
+            if first_line.startswith("Cannot read NIfTI volume:"):
+                if "empty" in first_line.lower():
+                    summary = "This file is empty."
+                elif "no such file" in first_line.lower() or "file not found" in first_line.lower():
+                    summary = "The file may have moved or cannot be accessed."
+                else:
+                    summary = "The file could not be read as a 3D MRI."
+            elif first_line.startswith("Model folder needs"):
+                summary = "Select the whole head model folder with its MRI and tissue labels."
+            elif first_line.startswith("Image needs a coded"):
+                summary = "The image header does not specify its orientation."
+            elif len(first_line) > 128:
+                summary = first_line[:125].rsplit(" ", 1)[0] + "…"
             self.error_title.setText(title)
             self.error_message.setText(summary)
+            if summary == recovery:
+                recovery = ""
             self.error_recovery.setText(recovery)
             self.error_recovery.setVisible(bool(recovery))
             self.error_detail = message if summary != message.strip() else ""
@@ -882,21 +943,24 @@ class Window(LauncherWindow):
             self.notifications.setCurrentWidget(self.error_banner)
             message = summary
         else:
+            style_notice_icon(self.result_icon, level)
             self.result_banner.setProperty("level", level)
             self.result_banner.style().unpolish(self.result_banner)
             self.result_banner.style().polish(self.result_banner)
+            for label in (self.result_title, self.result_message):
+                refresh_style(label)
             self.result_title.setText(title)
-            self.result_message.setText(message)
+            self.result_title.setVisible(True)
+            self.result_message.setText(message if len(message) <= 160 else message[:157].rsplit(" ", 1)[0] + "…")
             self.result_message.setToolTip(message)
             self.notifications.setCurrentWidget(self.result_banner)
         self.notifications.show()
         if hasattr(self, "feedback") and self.task is None:
-            self.feedback.setText(title + " · " + message)
+            self.feedback.setText(message if title == "Ready" else title + " · " + message)
 
     def refresh_activity(self):
         seconds = self.activity_clock.elapsed() // 1000
-        self.activity_label.setText(f"{self.activity_name} · {seconds // 60:02d}:{seconds % 60:02d} elapsed\n"
-                                    "Please wait. Completion time is not yet known.")
+        self.activity_label.setText(f"{self.activity_name} · {seconds // 60:02d}:{seconds % 60:02d} elapsed")
 
     def run_task(self, function, callback, failure="Could not load: ", on_error=None,
                  error_title="Unable to open the selected input",
@@ -904,6 +968,8 @@ class Window(LauncherWindow):
                  activity="Preparing preview"):
         if self.busy:
             return
+        self.feedback.setProperty("notice", None)
+        refresh_style(self.feedback)
         self.clear_task_error()
         self.activity_name = activity
         self.activity_clock.start()
@@ -920,7 +986,11 @@ class Window(LauncherWindow):
             except Exception as error:
                 failed("Preview could not be displayed: " + (str(error) or type(error).__name__))
                 return
-            self.show_notice("success", "Operation completed", self.feedback.text())
+            if self.physician is not None and self.tabs.currentWidget() is self.mesh_view:
+                set_message(self.feedback, "success", self.feedback.text())
+                self.notifications.setCurrentWidget(self.ready_banner)
+            else:
+                self.show_notice("success", "Ready", self.feedback.text())
         self.task.loaded.connect(loaded)
         def failed(error):
             self.feedback.setText(failure + error)
@@ -959,7 +1029,7 @@ class Window(LauncherWindow):
         self.tabs.setCurrentIndex(0)
         self.run_task(lambda: load_volume(path), self.mri_loaded,
                       error_title="MRI could not be opened",
-                      recovery="Choose a valid 3D MRI (.nii or .nii.gz) using Open MRI, then try again.",
+                      recovery="Use Open MRI to choose a 3D .nii or .nii.gz file.",
                       activity="Opening T1 MRI and preparing slices")
 
     def mri_loaded(self, volume):
@@ -976,7 +1046,7 @@ class Window(LauncherWindow):
         for panel in self.panels:
             panel.set_volume(volume)
         self.auto_contrast()
-        self.feedback.setText("MRI loaded · drag slice controls to inspect anatomy. Original files remain unchanged.")
+        self.feedback.setText("MRI loaded. Drag the sliders to review the slices.")
 
     def auto_contrast(self):
         if self.volume is not None:
@@ -1095,7 +1165,7 @@ class Window(LauncherWindow):
         if was_running and not self.timer.isActive():
             self.update_controls()
             if self.runner.cancelled:
-                self.show_notice("info", "Reconstruction cancelled", self.status.text())
+                self.show_notice("warning", "Reconstruction cancelled", self.status.text())
             elif not self.runner.complete or self.run_error:
                 self.show_notice("error", "Reconstruction did not complete", self.status.text())
             if self.runner.complete and not self.run_error and not self.closing:
@@ -1188,10 +1258,11 @@ class WorkspaceSession(QObject):
     def open_sign_in(self, role=None, *, animate=False):
         self.dialog = SignIn(self.store, role=role, animate=animate)
         self.dialog.finished.connect(self.finish_sign_in)
-        self.dialog.showMaximized()
+        self.dialog.show()
 
     def finish_sign_in(self, _):
         account = self.dialog.account
+        full_screen = self.dialog.isFullScreen()
         self.dialog.deleteLater()
         self.dialog = None
         if account is None:
@@ -1207,6 +1278,8 @@ class WorkspaceSession(QObject):
         authenticated.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         authenticated.session_closed.connect(self.finish_workspace)
         authenticated.show_fitted()
+        if full_screen:
+            authenticated.display.toggle_full()
         startup_args, self.startup_args = self.startup_args, []
         if account.role == "technical":
             open_startup_selection(authenticated, startup_args)

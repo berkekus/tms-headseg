@@ -12,6 +12,7 @@ import unittest
 
 import nibabel as nib
 import numpy as np
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
 import model
@@ -114,7 +115,19 @@ class E4RegionTests(unittest.TestCase):
         self.assertIsNotNone(regions)
         self.assertEqual(len(regions.hemispheres), 2)
         self.assertIn("predicted", window.mesh_view.region_hint.text())
+        view = window.mesh_view
+        item = view.region_list.item(0)
+        item.setCheckState(Qt.CheckState.Unchecked)
+        hidden = view.hidden_regions.copy()
+        window.change_surface_detail(2, 0.2)
+        self.wait_idle(window)
+        self.assertIsNot(view.regions, regions)
+        self.assertEqual(view.hidden_regions, hidden)
+        self.assertEqual(view.region_atlas.currentData(), "DK40")
+        self.assertFalse(view.checks[4].isEnabled())
         window.change_regions("")
+        self.assertTrue(view.checks[4].isEnabled())
+        self.assertTrue(view.checks[4].isChecked())
         self.assertIsNone(window.mesh_view.regions)
 
     def wait_idle(self, window):

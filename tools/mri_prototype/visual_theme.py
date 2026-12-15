@@ -1,11 +1,85 @@
 """Presentation only: shared colors, selection states and disclosure affordances."""
 
+from functools import lru_cache
 from pathlib import Path
-from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QColor, QIcon, QPalette
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QSizePolicy, QWidget
+import re
+from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtGui import QShortcut, QColor, QIcon, QPalette
+from PySide6.QtWidgets import (
+    QApplication, QLabel, QPushButton, QCheckBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QSizePolicy, QSlider,
+    QStyle, QStyleOptionSlider, QWidget,
+)
 
 ASSETS = Path(__file__).with_name("assets")
+
+
+class _ScrollPast:
+    """Let Qt propagate wheel and two-finger gestures to the containing scroll area."""
+
+    def wheelEvent(self, event):
+        event.ignore()
+
+
+class Choice(_ScrollPast, QComboBox):
+    pass
+
+
+class NumberField(_ScrollPast, QDoubleSpinBox):
+    pass
+
+
+class ValueSlider(_ScrollPast, QSlider):
+    """A tap on the track sets the requested value. Keep native handle dragging."""
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        # The thumb follows the pointer immediately. Batch costly preview updates.
+        self.setTracking(False)
+        self.preview = QTimer(self)
+        self.preview.setSingleShot(True)
+        self.preview.setInterval(40)
+        self.preview.timeout.connect(self.commit_position)
+        self.sliderMoved.connect(self.queue_position)
+        self.sliderReleased.connect(self.commit_position)
+
+    def queue_position(self, _):
+        if not self.preview.isActive():
+            self.preview.start()
+
+    def commit_position(self):
+        self.preview.stop()
+        self.setValue(self.sliderPosition())
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and self.orientation() == Qt.Orientation.Horizontal:
+            option = QStyleOptionSlider()
+            self.initStyleOption(option)
+            def rect(part):
+                return self.style().subControlRect(QStyle.ComplexControl.CC_Slider, option, part, self)
+            handle = rect(QStyle.SubControl.SC_SliderHandle)
+            if not handle.contains(event.position().toPoint()):
+                groove = rect(QStyle.SubControl.SC_SliderGroove)
+                span = groove.width() - handle.width()
+                x = round(event.position().x()) - groove.x() - handle.width() // 2
+                if span > 0:
+                    self.setValue(QStyle.sliderValueFromPosition(
+                        self.minimum(), self.maximum(), x, span, option.upsideDown))
+        super().mousePressEvent(event)
+
+
+class RowCheckBox(QCheckBox):
+    """Make whitespace inside the visible row respond like its label."""
+
+    def hitButton(self, point):
+        return self.rect().contains(point)
+
+
+def set_message(label, level, text):
+    label.setTextFormat(Qt.TextFormat.PlainText)
+    label.setProperty("notice", level)
+    label.setText(text)
+    refresh_style(label)
+    label.show()
 
 
 def apply_light_theme(app):
@@ -84,7 +158,38 @@ def bind_disclosure(button, title):
     paint_disclosure(button, title, button.isChecked())
 
 
-def stylesheet():
+@lru_cache(maxsize=2)
+def stylesheet(dark=False):
+    if dark:
+        # Keep geometry identical across themes. Preserve the MRI palette and status cards.
+        colors = {
+            "#f5f7fa": "#101b26", "#ffffff": "#1d2d3c", "#fff": "#1d2d3c",
+            "#243449": "#e3edf6", "#334b61": "#deebf5", "#152b3b": "#f1f7fc",
+            "#52677a": "#b3c9d9", "#425a70": "#d1e4f1", "#115e59": "#80e0cf",
+            "#d6e0e8": "#405567", "#d9e3ea": "#35495a", "#d3dee8": "#405567",
+            "#c5d3df": "#51687c", "#cbd8e3": "#496072", "#bfd1df": "#496072",
+            "#eef2f6": "#263542", "#e1e7ee": "#3a4c5b", "#edf2f6": "#243340",
+            "#dce4ec": "#405567", "#e7edf2": "#263744", "#67788a": "#a9bfd0",
+            "#f0fdfa": "#22454a", "#e8f6f3": "#21474a", "#f6fffc": "#1b3842",
+            "#d5eee8": "#264e51", "#ddf3ee": "#21474a", "#e2f2ee": "#21474a",
+            "#e0f2ed": "#21474a", "#eff7f8": "#284450", "#f0f4f7": "#213849",
+            "#def2ec": "#1d4948", "#e4f2ef": "#22454a", "#0f766e": "#10786e",
+        }
+        sheet = re.sub(r"#[a-f0-9]{3,6}\b", lambda m: colors.get(m[0], m[0]), stylesheet())
+        return sheet + """
+            QPushButton#primary, QPushButton#primary:hover, QPushButton#primary:pressed,
+            QTabBar::tab:selected, QTabBar::tab:selected:hover { color: white; background: #10786e; }
+            QPushButton#primary:hover { background: #13867c; }
+            QPushButton#primary:disabled { background: #263542; color: #9bb0c1; }
+            QLabel#welcomeMark { color: #80e0cf; }
+            QLabel#demoStatus { background: #203e58; color: #d0e9ff; }
+            QToolButton#importOptions:hover, QToolButton#importOptions[menuOpen="true"] { color: #b4fff3; background: #21474a; }
+            QLabel#pickedRegion { background: #164942; color: #ddfff6; }
+            QLineEdit:disabled, QDoubleSpinBox:disabled, QComboBox:disabled { color: #acc1d0; }
+            QPlainTextEdit, QTextEdit, QListWidget, QAbstractItemView { background: #1d2d3c; color: #deebf5; }
+            QToolTip { background: #263744; color: white; }
+        """
+
     icons = ASSETS.as_posix()
     return r'''
         QWidget { color: #243449; font-size: 13px; background: transparent; }
@@ -104,17 +209,29 @@ def stylesheet():
         QWidget#workspaceChoices QLabel#authTitle, QFrame#authCard QLabel#authTitle { font-size: 38px; }
         QFrame#authCard QLabel#cardTitle { font-size: 20px; }
         QFrame#authCard QLineEdit { min-height: 27px; font-size: 16px; }
-        QLabel#badge { color: #52677a; font-size: 10px; letter-spacing: 1px; }
+        QListWidget#regionList::indicator { width: 17px; height: 17px; border: 1px solid #869eaf; border-radius: 5px; background: #ffffff; }
+        QListWidget#regionList::indicator:checked { background: #168447; border-color: #116b39; image: url("__ICONS__/check.svg"); }
+        QLabel#demoStatus { padding: 7px; background: #e6f0fd; color: #244b77; border-radius: 7px; }
+        QPushButton#closeNotice { min-width: 26px; min-height: 26px; padding: 2px; border: 0; background: transparent; color: #465768; font-size: 19px; }
+        QPushButton#closeNotice:hover, QPushButton#closeNotice:focus { background: rgba(20,40,60,0.09); }
+        QMenu::item:disabled { color: #899aa8; }
         QFrame#startCard { background: #ffffff; border: 1px solid #d9e3ea; border-radius: 14px; padding: 12px; }
         QFrame#startCard QLabel { border: 0; background: transparent; padding: 0; }
         QLabel#cardTitle { font-size: 16px; font-weight: 600; color: #152b3b; }
         QLabel#runMetrics { color: #115e59; font-size: 13px; }
-        QWidget#errorBanner { background: #fff1f2; border: 1px solid #f1a7b0; border-radius: 10px; }
+        QWidget#errorBanner { background: #fde7e7; border: 1px solid #f1a7b0; border-radius: 10px; }
         QWidget#errorBanner QLabel { color: #9f1239; border: 0; background: transparent; }
+        QLabel[notice="error"] { color: #991b1b; background: #fee2e2; padding: 6px; border-radius: 6px; }
+        QLabel[notice="success"] { color: #166534; background: #dcfce7; padding: 6px; border-radius: 6px; }
+        QLabel[notice="info"] { color: #1e40af; background: #dbeafe; padding: 6px; border-radius: 6px; }
+        QLabel[notice="warning"] { color: #854d0e; background: #fef3c7; padding: 6px; border-radius: 6px; }
+        QLabel#footerMessage[notice="success"] { color: #166534; background: #dcfce7; padding: 0 6px; }
+        QWidget#resultBanner[level="warning"] { background: #fff5c9; border: 1px solid #e4cd75; }
+        QWidget#resultBanner[level="warning"] QLabel { color: #854d0e; background: transparent; }
         QLabel#errorTitle { font-size: 15px; font-weight: 600; }
-        QWidget#resultBanner { background: #ecfdf5; border: 1px solid #9ad8bd; border-radius: 10px; }
+        QWidget#resultBanner { background: #e0f5df; border: 1px solid #9ad8bd; border-radius: 10px; }
         QWidget#resultBanner QLabel { background: transparent; border: 0; color: #166047; }
-        QWidget#resultBanner[level="info"], QWidget#activityBanner { background: #eff6ff; border: 1px solid #b9d0ed; border-radius: 10px; }
+        QWidget#resultBanner[level="info"], QWidget#activityBanner { background: #dff1ff; border: 1px solid #b9d0ed; border-radius: 10px; }
         QWidget#resultBanner[level="info"] QLabel, QWidget#activityBanner QLabel { color: #254d7e; background: transparent; border: 0; }
         QTabWidget::pane { border: 0; background: transparent; }
         QTabBar { background: transparent; }
@@ -190,10 +307,20 @@ def stylesheet():
         QFrame#slicePanel QLabel { color: #b7cbd8; background: transparent; font-size: 11px; border: 0; }
         QLabel#planeTitle { font-size: 14px; font-weight: 600; color: #e4f0f5; }
         QSlider { background: transparent; }
+        QSlider:horizontal { min-height: 24px; }
+        QSlider::handle:horizontal:focus { border-color: #99e1d7; }
+        QLabel#opacityValue { color: #115e59; font-weight: 600; }
+        QLabel#opacityValue:disabled { color: #67788a; }
+        QLabel#pickedRegion { padding: 6px; color: #115e59; background: #e1f5ef; border-radius: 6px; font-weight: 600; }
+        QListWidget#regionList { background: #fff; border: 1px solid #d6e0e8; border-radius: 8px; }
+        QListWidget#regionList::item { padding: 6px 2px; }
+        QListWidget#regionList::item:selected { background: #d1eee8; color: #134e4a; }
+        QListWidget#regionList::item:hover:!selected { background: #eff7f8; }
         QSlider::groove:horizontal { height: 5px; background: #d4dfe6; border-radius: 2px; }
         QSlider::sub-page:horizontal { background: #0f766e; border-radius: 2px; }
         QSlider::handle:horizontal { width: 16px; margin: -6px 0; border: 2px solid #ffffff; background: #0f766e; border-radius: 9px; }
         QSlider::handle:horizontal:hover { background: #115e59; }
+        QSlider::sub-page:horizontal:disabled { background: #c1d0dc; }
         QSlider::handle:horizontal:disabled { background: #9baebb; }
         QProgressBar { border: 1px solid #d3dfe8; border-radius: 5px; background: #e7edf2; max-height: 16px; color: #334b61; text-align: center; font-size: 11px; }
         QProgressBar::chunk { background: #0f766e; border-radius: 4px; }
@@ -202,6 +329,78 @@ def stylesheet():
         QScrollBar:vertical { background: #e7edf2; width: 12px; border: 0; border-radius: 6px; }
         QScrollBar::handle:vertical { background: #a9bac8; min-height: 36px; border-radius: 5px; }
         QScrollBar::handle:vertical:hover { background: #7d98a7; }
+        QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+        QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
         QScrollBar:horizontal { background: #e7edf2; height: 12px; border: 0; border-radius: 6px; }
         QScrollBar::handle:horizontal { background: #a9bac8; min-width: 36px; border-radius: 5px; }
     '''.replace("__ICONS__", icons)
+
+
+class DisplayControls:
+    """Shared window controls. Theme follows the session across sign-in and sign-out."""
+
+    def __init__(self, window, header):
+        self.window = window
+        self.theme = QPushButton()
+        self.theme.setCheckable(True)
+        self.theme.setAutoDefault(False)
+        self.theme.setChecked(bool(QApplication.instance().property("darkWorkbench")))
+        self.theme.clicked.connect(self.apply_theme)
+        self.full = QPushButton("Full screen")
+        self.full.setAutoDefault(False)
+        self.full.setToolTip("Full screen (F11). Press Esc to return.")
+        self.full.clicked.connect(self.toggle_full)
+        for button in (self.theme, self.full):
+            compact_action(button)
+            header.addWidget(button)
+        self.f11 = QShortcut("F11", window, activated=self.toggle_full)
+        self.escape = QShortcut("Esc", window, activated=self.toggle_full)
+        self.escape.setEnabled(False)
+        self.apply_theme(self.theme.isChecked())
+
+    def apply_theme(self, dark):
+        QApplication.instance().setProperty("darkWorkbench", dark)
+        self.theme.setText("Light mode" if dark else "Dark mode")
+        self.window.setUpdatesEnabled(False)
+        try:
+            self.window.setStyleSheet(stylesheet(dark))
+        finally:
+            self.window.setUpdatesEnabled(True)
+
+    def toggle_full(self):
+        entering = not self.window.isFullScreen()
+        if entering:
+            self.previous_state = self.window.windowState()
+            self.window.showFullScreen()
+        else:
+            self.window.setWindowState(getattr(self, "previous_state", Qt.WindowState.WindowNoState))
+        self.full.setText("Exit full screen" if entering else "Full screen")
+        self.escape.setEnabled(entering)
+
+
+def notice_icon(level):
+    icon = QLabel()
+    icon.setFixedSize(30, 30)
+    icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    style_notice_icon(icon, level)
+    return icon
+
+
+def style_notice_icon(icon, level):
+    symbol, ink, fill = {
+        "success": ("\u2713", "#256238", "#c4e8c2"),
+        "error": ("\u00d7", "#a52b39", "#facaca"),
+        "warning": ("!", "#805600", "#ffe695"),
+        "info": ("i", "#175e94", "#bfe3fb"),
+    }[level]
+    icon.setText(symbol)
+    icon.setAccessibleName(level.title())
+    icon.setStyleSheet(f"font-family: Segoe UI Symbol; background: {fill}; color: {ink}; border-radius: 15px; font-weight: bold; font-size: 18px;")
+
+
+def dismiss_button():
+    button = QPushButton("\u00d7")
+    button.setObjectName("closeNotice")
+    button.setToolTip("Dismiss")
+    button.setAccessibleName("Dismiss")
+    return button
