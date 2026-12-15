@@ -1,7 +1,7 @@
 """VTK inside Qt. Mesh vertices and MRI planes share RAS millimeter coordinates."""
 
 import numpy as np
-from PySide6.QtCore import QEvent, QSignalBlocker, Qt, QVariantAnimation, Signal
+from PySide6.QtCore import QEvent, QTimer, QSignalBlocker, Qt, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QIcon, QPixmap, QSurfaceFormat
 from PySide6.QtWidgets import (
     QApplication, QLineEdit, QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
@@ -87,21 +87,27 @@ def region_triangles(hemi, hidden):
     return ~np.isin(hemi.labels[hemi.triangles[:, 0]], hidden_labels)
 
 
+def triangle_cells(triangles):
+    from vtkmodules.util.numpy_support import numpy_to_vtkIdTypeArray
+    from vtkmodules.vtkCommonDataModel import vtkCellArray
+    cells = vtkCellArray()
+    cells.SetData(numpy_to_vtkIdTypeArray(np.arange(0, triangles.size + 1, 3, dtype=np.int64), deep=True),
+                  numpy_to_vtkIdTypeArray(np.asarray(triangles, dtype=np.int64).ravel(), deep=True))
+    return cells
+
+
 def colored_actor(points, triangles, colors):
     """A surface actor that takes its color from per-vertex RGB values."""
-    from vtkmodules.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray
+    from vtkmodules.util.numpy_support import numpy_to_vtk
     from vtkmodules.vtkCommonCore import vtkPoints
-    from vtkmodules.vtkCommonDataModel import vtkCellArray, vtkPolyData
+    from vtkmodules.vtkCommonDataModel import vtkPolyData
     from vtkmodules.vtkFiltersCore import vtkPolyDataNormals
     from vtkmodules.vtkRenderingCore import vtkActor, vtkPolyDataMapper
     vtk_points = vtkPoints()
     vtk_points.SetData(numpy_to_vtk(np.ascontiguousarray(points, float), deep=True))
-    cells = vtkCellArray()
-    cells.SetData(numpy_to_vtkIdTypeArray(np.arange(0, triangles.size + 1, 3, dtype=np.int64), deep=True),
-                  numpy_to_vtkIdTypeArray(triangles.astype(np.int64).ravel(), deep=True))
     poly = vtkPolyData()
     poly.SetPoints(vtk_points)
-    poly.SetPolys(cells)
+    poly.SetPolys(triangle_cells(triangles))
     scalars = numpy_to_vtk(np.ascontiguousarray(colors, np.uint8), deep=True)
     scalars.SetName("region_rgb")
     poly.GetPointData().SetScalars(scalars)
@@ -109,8 +115,11 @@ def colored_actor(points, triangles, colors):
     normals.SetInputData(poly)
     normals.SplittingOff()
     normals.ConsistencyOn()
+    # Keep full-surface point normals when filtering cells. No filter runs on a toggle.
+    normals.ComputeCellNormalsOff()
+    normals.Update()
     mapper = vtkPolyDataMapper()
-    mapper.SetInputConnection(normals.GetOutputPort())
+    mapper.SetInputData(normals.GetOutput())
     mapper.ScalarVisibilityOn()
     mapper.SetScalarModeToUsePointData()
     mapper.SetColorModeToDirectScalars()
@@ -172,6 +181,11 @@ class MeshView(QWidget):
         self.detail_available = True
         self.regions = None
         self.region_actors = []
+        self.surface_cache = {}
+        self.visibility_timer = QTimer(self)
+        self.visibility_timer.setSingleShot(True)
+        self.visibility_timer.setInterval(16)
+        self.visibility_timer.timeout.connect(self.apply_visibility)
         self.region_trees = {}
         self.hidden_regions = set()
         self.regions_supported = False
@@ -300,7 +314,7 @@ class MeshView(QWidget):
         self.picked_name = QLabel()
         self.picked_name.setTextFormat(Qt.TextFormat.PlainText)
         self.picked_name.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.picked_name.setWordWrap(True)
+        self.picked_name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.picked_name.setObjectName("cardTitle")
         toolbar.addWidget(self.picked_name, 1)
         toolbar.addWidget(self.reset_button)
@@ -315,6 +329,7 @@ class MeshView(QWidget):
         self.demo_status.setObjectName("demoStatus")
         self.demo_status.setTextFormat(Qt.TextFormat.PlainText)
         self.demo_status.setWordWrap(True)
+        self.demo_status.setMinimumHeight(self.demo_status.fontMetrics().lineSpacing() * 3 + 14)
         row.addWidget(self.demo_status, 1)
         self.confirm_demo = QPushButton("Use region")
         self.confirm_demo.clicked.connect(self.confirm_region)
@@ -397,7 +412,10 @@ class MeshView(QWidget):
 
     def update_pick_caption(self):
         show = self.inspector.currentIndex() != 2 and self.selected_key is not None
-        self.picked_name.setText(self.region_picked_label.text() if show else "")
+        text = self.region_picked_label.text() if show else ""
+        self.picked_name.setToolTip(text)
+        self.picked_name.setText(self.picked_name.fontMetrics().elidedText(
+            text, Qt.TextElideMode.ElideRight, max(0, self.picked_name.width())))
 
     def update_layer_hint(self):
         if self.model is None:
@@ -590,6 +608,9 @@ class MeshView(QWidget):
             from vtkmodules.vtkRenderingCore import vtkRenderer
             import vtkmodules.vtkRenderingOpenGL2  # register OpenGL renderer
             self.canvas = QVTKRenderWindowInteractor(self)
+            # Preserve the previous framebuffer between Qt compositions, especially
+            # while the top-level window switches into and out of full screen.
+            self.canvas.setUpdateBehavior(self.canvas.UpdateBehavior.PartialUpdate)
             self.canvas.setAccessibleName("Interactive 3D head model")
             self.viewport.removeWidget(self.empty)
             self.empty.hide()
@@ -714,7 +735,7 @@ class MeshView(QWidget):
         position = np.array(camera.GetPosition())
         end = target + (position - start) * end_distance / distance
         self.flight_path = start, target - start, position, end - position
-        if self.style().styleHint(QStyle.StyleHint.SH_Widget_Animate):
+        if not self.window().isFullScreen() and self.style().styleHint(QStyle.StyleHint.SH_Widget_Animate):
             self.flight.start()
         else:
             self.fly_frame(1.0)
@@ -1007,24 +1028,46 @@ class MeshView(QWidget):
         for actor in self.region_actors:
             self.renderer.RemoveActor(actor)
         self.region_actors = []
+        self.visibility_timer.stop()
+        self.surface_cache.clear()
         self.dimmed.clear()
         self.region_colors.clear()
         self.focus_colors = None
         if self.regions is None:
             return
         for hemi in self.regions.hemispheres:
-            keep = region_triangles(hemi, self.hidden_regions)
-            if not keep.any():
-                continue
             colors = self.regions.vertex_colors(hemi, self.region_targets.isChecked())
-            actor = colored_actor(hemi.points, hemi.triangles[keep], colors)
+            actor = colored_actor(hemi.points, hemi.triangles, colors)
             self.renderer.AddActor(actor)
             self.region_actors.append(actor)
-            # Splitting is off, so the normals filter keeps the original point order.
-            actor.GetMapper().Update()
-            self.region_colors[hemi.name] = actor.GetMapper().GetInput().GetPointData().GetScalars()
+            poly = actor.GetMapper().GetInput()
+            self.region_colors[hemi.name] = poly.GetPointData().GetScalars()
+            self.surface_cache[hemi.name] = (poly, poly.GetPolys(), frozenset())
+        self.apply_visibility()
         if self.selected_key is not None:
             self.highlight_selection()
+
+    def apply_visibility(self):
+        self.visibility_timer.stop()
+        if not self.surface_cache:
+            return
+        for hemi in self.regions.hemispheres:
+            poly, all_cells, previous = self.surface_cache[hemi.name]
+            hidden = frozenset(label for side, label in self.hidden_regions if side == hemi.name)
+            if hidden == previous:
+                continue
+            if hidden:
+                keep = region_triangles(hemi, self.hidden_regions)
+                poly.SetPolys(triangle_cells(hemi.triangles[keep]))
+            else:
+                poly.SetPolys(all_cells)
+            self.surface_cache[hemi.name] = (poly, all_cells, hidden)
+        self.render()
+
+    def queue_visibility(self):
+        self.update_demo()
+        if self.surface_cache and not self.visibility_timer.isActive():
+            self.visibility_timer.start()
 
     def region_item_changed(self, item):
         key = tuple(item.data(Qt.ItemDataRole.UserRole))
@@ -1034,7 +1077,7 @@ class MeshView(QWidget):
             self.hidden_regions.add(key)
             if key == self.selected_key:
                 self.clear_pick()
-        self.refresh_regions()
+        self.queue_visibility()
 
     def update_selection_actions(self):
         if hasattr(self, "demo_card"):
@@ -1056,7 +1099,7 @@ class MeshView(QWidget):
         with QSignalBlocker(self.region_list):
             for key, item in self.region_items.items():
                 item.setCheckState(Qt.CheckState.Unchecked if key in hidden else Qt.CheckState.Checked)
-        self.refresh_regions()
+        self.queue_visibility()
 
     def nearest_region(self, point):
         """Return the visible label and its name within PICK_RADIUS_MM of a world point."""
@@ -1143,6 +1186,8 @@ class MeshView(QWidget):
         return super().eventFilter(watched, event)
 
     def pick_at(self, x, y):
+        if self.visibility_timer.isActive():
+            self.apply_visibility()
         self.picker.InitializePickList()
         for actor in self.region_actors:
             self.picker.AddPickList(actor)
@@ -1228,7 +1273,7 @@ class MeshView(QWidget):
             return
         if key is not None:
             self.highlight_selection()
-            if self.style().styleHint(QStyle.StyleHint.SH_Widget_Animate):
+            if not self.window().isFullScreen() and self.style().styleHint(QStyle.StyleHint.SH_Widget_Animate):
                 self.pulse.start()
         if point is not None:
             from vtkmodules.vtkFiltersSources import vtkSphereSource
@@ -1269,6 +1314,7 @@ class MeshView(QWidget):
         self.region_picked_label.setText("Click the cortex to name a region.")
 
     def shutdown(self):
+        self.visibility_timer.stop()
         self.flight.stop()
         self.pulse.stop()
         if self.canvas is not None:

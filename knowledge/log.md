@@ -2,6 +2,7 @@
 
 ## 2026-12-15
 
+- [EXP-012](experiments/workbench-atlas-ui.md) records the full-screen checkbox and rendering follow-up.
 - [EXP-012](experiments/workbench-atlas-ui.md) adds shared header and account controls, plus manual region confirmation and demo JSON checks.
 - Extended [EXP-012](experiments/workbench-atlas-ui.md) with native checks of camera direction, region focus and isolation, and slider preview behavior.
 - [EXP-012](experiments/workbench-atlas-ui.md) records the local MNI152 atlas example and checks of scrolling, camera controls, region selection and saved views. Hardware touchpad verification remains open.
