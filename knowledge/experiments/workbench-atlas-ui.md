@@ -51,6 +51,10 @@ A subsequent run passed 132 tests, including a simulated account-button release 
 
 The [manual selection demo](../../tools/mri_prototype/README.md#module-b-manual-selection-demo) is an interface exploration requested for Module B. It uses existing labels and keeps confirmation separate from visibility. It does not establish a downstream data contract or validate a functional region, coordinate or treatment decision.
 
+## Full-screen follow-up
+
+Visibility changes now reuse full-surface normals and update polygon connectivity only for changed hemispheres. Full screen retains the Qt framebuffer and uses immediate highlights and focus. The error banner centers its text with the icon. Fourteen focused tests passed. In a native full-screen MNI152 run, Qt toggled a left checkbox off and on, verified the left polygon count and unchanged right cell array, and clicked the canvas after each toggle. The captured window showed the atlas. This cannot exclude transient black frames on other graphics configurations.
+
 ## Limits
 
 These checks establish software behavior on this Windows setup. Physical touchpad hardware, macOS behavior, clinical use, atlas accuracy and human usability acceptance were not tested. Display labels retain their original atlas names in tooltips. Highlights are temporary and do not change saved geometry or labels. See [Explore an atlas](../../tools/mri_prototype/README.md#explore-an-atlas).
