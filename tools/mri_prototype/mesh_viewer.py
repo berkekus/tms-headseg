@@ -96,21 +96,17 @@ def triangle_cells(triangles):
     return cells
 
 
-def colored_actor(points, triangles, colors):
-    """A surface actor that takes its color from per-vertex RGB values."""
+def region_geometry(points, triangles):
+    """CPU geometry only. OpenGL objects are created on the UI thread."""
     from vtkmodules.util.numpy_support import numpy_to_vtk
     from vtkmodules.vtkCommonCore import vtkPoints
     from vtkmodules.vtkCommonDataModel import vtkPolyData
     from vtkmodules.vtkFiltersCore import vtkPolyDataNormals
-    from vtkmodules.vtkRenderingCore import vtkActor, vtkPolyDataMapper
     vtk_points = vtkPoints()
     vtk_points.SetData(numpy_to_vtk(np.ascontiguousarray(points, float), deep=True))
     poly = vtkPolyData()
     poly.SetPoints(vtk_points)
     poly.SetPolys(triangle_cells(triangles))
-    scalars = numpy_to_vtk(np.ascontiguousarray(colors, np.uint8), deep=True)
-    scalars.SetName("region_rgb")
-    poly.GetPointData().SetScalars(scalars)
     normals = vtkPolyDataNormals()
     normals.SetInputData(poly)
     normals.SplittingOff()
@@ -118,8 +114,25 @@ def colored_actor(points, triangles, colors):
     # Keep full-surface point normals when filtering cells. No filter runs on a toggle.
     normals.ComputeCellNormalsOff()
     normals.Update()
+    return normals.GetOutput()
+
+
+def prepare_atlas(regions):
+    """Build the spatial indexes and normals before switching the visible surface."""
+    from scipy.spatial import cKDTree
+    trees = {h.name: cKDTree(h.points) for h in regions.hemispheres}
+    geometry = {h.name: region_geometry(h.points, h.triangles) for h in regions.hemispheres}
+    return regions, trees, geometry
+
+
+def colored_actor(poly, colors):
+    from vtkmodules.util.numpy_support import numpy_to_vtk
+    from vtkmodules.vtkRenderingCore import vtkActor, vtkPolyDataMapper
+    scalars = numpy_to_vtk(np.ascontiguousarray(colors, np.uint8), deep=True)
+    scalars.SetName("region_rgb")
+    poly.GetPointData().SetScalars(scalars)
     mapper = vtkPolyDataMapper()
-    mapper.SetInputData(normals.GetOutput())
+    mapper.SetInputData(poly)
     mapper.ScalarVisibilityOn()
     mapper.SetScalarModeToUsePointData()
     mapper.SetColorModeToDirectScalars()
@@ -170,7 +183,11 @@ class MeshView(QWidget):
 
     def __init__(self):
         super().__init__()
+        self.demo_entries = []
+        self.demo_markers = []
+        self.pick_point = None
         self.demo_selection = None
+        self.confirmed_preview = None
         self.model = None
         self.canvas = None
         self.renderer = None
@@ -318,25 +335,61 @@ class MeshView(QWidget):
         self.picked_name.setObjectName("cardTitle")
         toolbar.addWidget(self.picked_name, 1)
         toolbar.addWidget(self.reset_button)
-        self.demo_toggle = QPushButton("Module B demo")
+        self.demo_toggle = QPushButton("Anatomy review")
         self.demo_toggle.setCheckable(True)
         self.demo_toggle.toggled.connect(self.toggle_demo)
         toolbar.addWidget(self.demo_toggle)
+        self.demo_toggle.setToolTip("Record surface points and regions, measure distances and export notes.")
         self.demo_card = QWidget()
-        row = QHBoxLayout(self.demo_card)
-        row.setContentsMargins(0, 0, 0, 0)
+        self.demo_card.setObjectName("reviewCard")
+        self.demo_card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        card = QVBoxLayout(self.demo_card)
+        card.setContentsMargins(12, 8, 12, 8)
+        card.setSpacing(4)
+        row = QHBoxLayout()
+        card.addLayout(row)
+        guide = QVBoxLayout()
+        guide.setSpacing(2)
+        self.review_step = QLabel()
+        self.review_step.setObjectName("reviewStep")
+        guide.addWidget(self.review_step)
         self.demo_status = QLabel()
         self.demo_status.setObjectName("demoStatus")
         self.demo_status.setTextFormat(Qt.TextFormat.PlainText)
         self.demo_status.setWordWrap(True)
-        self.demo_status.setMinimumHeight(self.demo_status.fontMetrics().lineSpacing() * 3 + 14)
-        row.addWidget(self.demo_status, 1)
+        self.demo_status.setMinimumHeight(self.demo_status.fontMetrics().lineSpacing() * 2)
+        guide.addWidget(self.demo_status)
+        row.addLayout(guide, 1)
         self.confirm_demo = QPushButton("Use region")
+        self.confirm_demo.setObjectName("primary")
         self.confirm_demo.clicked.connect(self.confirm_region)
-        self.clear_demo = QPushButton("Clear")
+        self.clear_demo = QPushButton("Clear all")
         self.clear_demo.clicked.connect(self.clear_selection)
         row.addWidget(self.confirm_demo)
-        row.addWidget(self.clear_demo)
+        self.clear_demo.setToolTip("Remove every entry and note from this review.")
+        saved = QHBoxLayout()
+        self.saved_points = Choice()
+        self.saved_points.setAccessibleName("Added regions and points")
+        self.saved_points.setMinimumContentsLength(10)
+        self.saved_points.setSizeAdjustPolicy(Choice.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.saved_points.currentIndexChanged.connect(self.review_entry)
+        self.demo_note = QLineEdit()
+        self.demo_note.setPlaceholderText("Note for selected entry")
+        self.demo_note.setAccessibleName("Note for selected entry")
+        self.demo_note.setMaxLength(500)
+        self.demo_note.textEdited.connect(self.edit_note)
+        self.remove_demo = QPushButton("Remove")
+        self.remove_demo.clicked.connect(self.remove_entry)
+        saved.addWidget(self.saved_points, 2)
+        saved.addWidget(self.demo_note, 2)
+        saved.addWidget(self.remove_demo)
+        saved.addWidget(self.clear_demo)
+        card.addLayout(saved)
+        self.measurement = QLabel()
+        self.measurement.setObjectName("reviewMeasure")
+        self.measurement.setTextFormat(Qt.TextFormat.PlainText)
+        self.measurement.setWordWrap(True)
+        card.addWidget(self.measurement)
         self.demo_card.hide()
         tools = QVBoxLayout()
         tools.addLayout(toolbar)
@@ -360,6 +413,7 @@ class MeshView(QWidget):
 
     def toggle_demo(self, active):
         self.demo_card.setVisible(active)
+        self.draw_entries()
         if active:
             self.set_panel(True)
             self.inspector.setCurrentIndex(2)
@@ -369,42 +423,113 @@ class MeshView(QWidget):
         if self.selected_key not in self.region_items or self.selected_key in self.hidden_regions:
             return
         side, label = self.selected_key
-        self.demo_selection = {
-            "schema": "module-b-demo-v1", "method": "manual_region",
+        entry = {
             "atlas": self.regions.atlas, "hemisphere": side, "label_index": int(label),
             "name": self.region_items[self.selected_key].text(),
             "source": "surface_atlas" if self.regions.surface == "pial" else "E4_prediction",
+            "method": "surface_click" if self.pick_point is not None else "vertex_mean",
+            "ras_mm": self.preview_position.tolist(), "note": "",
+            "units_assumed": bool(getattr(self.model, "units_assumed", False)),
             "fmri_used": False, "clinical_use": False,
         }
-        self.update_demo()
-        self.demo_changed.emit()
+        self.confirmed_preview = entry
+        self.demo_entries.append(entry)
+        self.sync_entries(len(self.demo_entries) - 1)
 
     def clear_selection(self):
-        self.demo_selection = None
-        self.update_demo()
+        self.confirmed_preview = None
+        self.demo_entries.clear()
+        self.sync_entries(-1)
+
+    def remove_entry(self):
+        index = self.saved_points.currentIndex()
+        if index >= 0:
+            if self.demo_entries.pop(index) is self.confirmed_preview:
+                self.confirmed_preview = None
+            self.sync_entries(min(index, len(self.demo_entries) - 1))
+
+    def sync_entries(self, index):
+        with QSignalBlocker(self.saved_points):
+            self.saved_points.clear()
+            for i, entry in enumerate(self.demo_entries, 1):
+                self.saved_points.addItem(f"#{i}  {entry['name']}")
+            self.saved_points.setCurrentIndex(index)
+        self.review_entry(index)
         self.demo_changed.emit()
+
+    def edit_note(self, text):
+        if self.demo_selection:
+            self.demo_selection["note"] = text
+
+    def review_entry(self, index):
+        self.demo_selection = self.demo_entries[index] if index >= 0 else None
+        self.demo_note.setText(self.demo_selection["note"] if self.demo_selection else "")
+        self.update_demo()
+        self.draw_entries()
+
+    def draw_entries(self):
+        if self.renderer is None:
+            return
+        for marker in self.demo_markers:
+            self.renderer.RemoveActor(marker)
+        self.demo_markers.clear()
+        if self.demo_toggle.isChecked():
+            for entry in self.demo_entries:
+                if entry["method"] != "surface_click" or (entry["hemisphere"], entry["label_index"]) in self.hidden_regions:
+                    continue
+                marker = self.point_marker(entry["ras_mm"], 3.1)
+                marker.GetProperty().SetColor(*((1, .74, .06) if entry is self.demo_selection else (.1, .9, 1)))
+                self.demo_markers.append(marker)
+        self.render()
+
+    @staticmethod
+    def xyz(point):
+        return ", ".join(f"{v:.1f}" for v in point)
 
     def update_demo(self):
         selected = self.selected_key in self.region_items and self.selected_key not in self.hidden_regions
-        self.confirm_demo.setEnabled(selected and self.detail_available)
-        self.clear_demo.setEnabled(self.demo_selection is not None)
-        if self.demo_selection:
-            info = self.demo_selection
-            message = f"Confirmed for export: {info['atlas']} / {info['name']}"
-            if (info["hemisphere"], info["label_index"]) in self.hidden_regions:
-                message += " (hidden)"
-            self.confirm_demo.setText("Replace")
+        complete = self.confirmed_preview is not None or (self.demo_entries and not selected)
+        self.confirm_demo.setEnabled(selected and not complete and self.detail_available)
+        self.confirm_demo.setVisible(bool(selected and not complete))
+        for widget in (self.remove_demo, self.clear_demo, self.saved_points, self.demo_note):
+            widget.setVisible(bool(self.demo_entries))
+        self.confirm_demo.setText("Add point" if self.pick_point is not None else "Add region")
+        step = "1 / 3    Choose a point or region"
+        if not self.regions_supported:
+            message = "Open a head model with cortical regions to start."
+        elif self.regions is None:
+            message = "Choose a map under Cortical atlas. Start with DK40 for broader regions."
+        elif complete:
+            step = f"3 / 3    Review and export   |   {len(self.demo_entries)} added"
+            message = "Add a note below or select another point. Use Export for a PDF or JSON before changing maps."
+        elif not selected:
+            message = "Click the brain to mark a surface point, or select a name to record the region\u2019s mean position."
         else:
-            self.confirm_demo.setText("Use region")
-            if not self.regions_supported:
-                message = "Open a model with cortical regions."
-            elif self.regions is None:
-                message = "Choose an atlas in Brain regions."
-            elif not selected:
-                message = "Click a visible region on the brain or select its name."
+            side, label = self.selected_key
+            if self.pick_point is None:
+                hemi = next(h for h in self.regions.hemispheres if h.name == side)
+                self.preview_position = hemi.points[hemi.labels == label].mean(axis=0, dtype=float)
+                step = "2 / 3    Check the region mean"
             else:
-                message = "Review: " + self.region_items[self.selected_key].text()
-        self.demo_status.setText(message + "\nDemo only. No fMRI or clinical targeting.")
+                self.preview_position = self.pick_point
+                step = "2 / 3    Check the surface point"
+            message = f"{self.region_items[self.selected_key].text()}\nModel RAS ({self.xyz(self.preview_position)}) mm"
+        self.review_step.setText(step)
+        self.demo_status.setText(message)
+        info = "Anatomical demo only. No fMRI or clinical targeting."
+        if self.demo_selection:
+            i = self.saved_points.currentIndex()
+            item = self.demo_selection
+            kind = "Point" if item["method"] == "surface_click" else "Mean"
+            info = f"#{i+1} {kind} RAS ({self.xyz(item['ras_mm'])}) mm"
+            if i > 0:
+                from math import dist
+                distance = dist(item["ras_mm"], self.demo_entries[i - 1]["ras_mm"])
+                info += f"   |   #{i} to #{i+1} straight line {distance:.2f} mm"
+            if (item["hemisphere"], item["label_index"]) in self.hidden_regions:
+                info += " (hidden)"
+        self.measurement.setText(info)
+        self.measurement.setToolTip("Anatomical demo only. Distances are straight lines between consecutive entries.")
 
     def set_panel(self, visible):
         self.inspector.setVisible(visible)
@@ -511,6 +636,7 @@ class MeshView(QWidget):
         if hasattr(self, "demo_card"):
             self.update_demo()
         self.region_atlas.setEnabled(available and self.regions_supported)
+        self.sync_choices()
         enabled = available and self.model is not None and self.model.kind == "e1"
         self.detail.setEnabled(enabled)
         self.smoothing.setEnabled(enabled)
@@ -667,6 +793,7 @@ class MeshView(QWidget):
         self.region_actors = []  # RemoveAllViewProps dropped them; draw them again
         self.pick_props = []
         self.build_region_actors()
+        self.draw_entries()
         self.add_orientation_marker()
         self.update_planes()
         self.reset_button.setEnabled(True)
@@ -817,7 +944,23 @@ class MeshView(QWidget):
 
         self.region_atlas.currentIndexChanged.connect(
             lambda *_: self.regions_requested.emit(self.region_atlas.currentData() or ""))
-        layout.addWidget(self.region_atlas)
+        # Inline choices keep native popup windows off the full-screen GL surface.
+        self.region_atlas.setParent(box)
+        self.region_atlas.hide()
+        self.atlas_title = QLabel("Cortical atlas")
+        self.atlas_title.setObjectName("cardTitle")
+        layout.addWidget(self.atlas_title)
+        choices = QHBoxLayout()
+        choices.setSpacing(4)
+        self.atlas_buttons = []
+        for index, (title, value) in enumerate(REGION_ATLASES):
+            button = QPushButton(("Off", "DK40", "a2009s", "HCP")[index])
+            button.setObjectName("atlasChoice")
+            button.setCheckable(True)
+            button.clicked.connect(lambda _, i=index: self.select_atlas(i))
+            self.atlas_buttons.append(button)
+            choices.addWidget(button)
+        layout.addLayout(choices)
         self.region_targets = RowCheckBox("Highlight M1 and approximate DLPFC")
         self.region_targets.setToolTip("Motor cortex in red; middle frontal regions around DLPFC in orange. "
                                        "The DLPFC mark is an atlas approximation, not a treatment target.")
@@ -858,11 +1001,12 @@ class MeshView(QWidget):
         self.region_list.itemChanged.connect(self.region_item_changed)
         layout.addWidget(self.region_list, 1)
         actions = QHBoxLayout()
-        self.focus_button = QPushButton("Focus")
+        self.focus_button = QPushButton("Center region")
+        self.focus_button.setToolTip("Move the camera closer to the selected region. Visible layers stay the same.")
         self.focus_button.clicked.connect(self.focus_region)
-        self.isolate_button = QPushButton("Isolate")
+        self.isolate_button = QPushButton("Show only this")
         self.isolate_button.clicked.connect(self.isolate_region)
-        self.isolate_button.setToolTip("Hide all other atlas regions. Use Show all to bring them back.")
+        self.isolate_button.setToolTip("Hide the other regions on both sides. Show all regions restores them.")
         for button in (self.focus_button, self.isolate_button):
             compact_action(button)
             actions.addWidget(button)
@@ -874,9 +1018,10 @@ class MeshView(QWidget):
         layout.addWidget(self.region_targets)
         buttons = QHBoxLayout()
         self.region_buttons = []
-        for text, visible in (("Show all", True), ("Hide all", False)):
+        for text, visible in (("Show all regions", True), ("Hide all regions", False)):
             button = QPushButton(text)
             compact_action(button)
+            button.setToolTip(("Show" if visible else "Hide") + " every atlas region on both sides, including filtered rows.")
             button.clicked.connect(lambda checked=False, visible=visible: self.set_all_regions(visible))
             buttons.addWidget(button)
             self.region_buttons.append(button)
@@ -889,6 +1034,7 @@ class MeshView(QWidget):
         self.regions_supported = supported
         shown = supported and self.regions is not None
         self.region_atlas.setEnabled(supported and self.detail_available)
+        self.sync_choices()
         for widget in (self.region_targets, self.region_search, self.region_picked_label,
                        self.side, self.dim, self.focus_button, self.isolate_button,
                        self.region_list, *self.region_buttons):
@@ -915,7 +1061,7 @@ class MeshView(QWidget):
             self.clear_pick()
         if self.regions is not None:
             self.region_hint.setText(self.atlas_hint if not terms and not side else
-                                     (f"{matches} matches · Show all and Hide all affect both sides."
+                                     (f"{matches} matches · Visibility buttons affect both sides."
                                       if matches else "No matches. Try a shorter name or clear the search."))
 
     def update_region_support(self, model):
@@ -946,20 +1092,40 @@ class MeshView(QWidget):
                     item.setToolTip("" if value in available else
                                     "Needs a SimNIBS 4 install; its data use terms keep it out of this repository.")
             missing = "" if "HCP_MMP1" in available else " HCP-MMP1 needs SimNIBS 4 installed."
-            self.set_region_controls(bool(available), "Choose an atlas to see regions." + missing if available
+            self.set_region_controls(bool(available), "Off shows tissues. DK40 maps 34 regions per side, a2009s maps 74." + missing if available
                                      else "Atlas files missing. Restore the bundled atlas or install SimNIBS 4.")
+
+    def select_atlas(self, index):
+        self.region_atlas.setCurrentIndex(index)
+        self.sync_choices()
+
+    def sync_choices(self):
+        titles = ("Cortical atlas", "DK40", "a2009s", "HCP-MMP1")
+        hints = ("Remove the region colours and return to the tissue view.",
+                 "Broader map. 34 regions per hemisphere.",
+                 "Detailed map. 74 regions per hemisphere.",
+                 "Fine map. 180 regions per hemisphere.")
+        index = self.region_atlas.currentIndex()
+        self.atlas_title.setText("Cortical atlas" if index == 0 else f"Cortical atlas  /  {titles[index]}")
+        for i, button in enumerate(self.atlas_buttons):
+            item = self.region_atlas.model().item(i)
+            button.setEnabled(self.region_atlas.isEnabled() and item.isEnabled())
+            button.setChecked(self.region_atlas.currentIndex() == i)
+            button.setAccessibleName(item.text() + ". " + hints[i])
+            button.setToolTip(hints[i] if item.isEnabled() else item.toolTip())
 
     def sync_atlas(self):
         with QSignalBlocker(self.region_atlas):
             atlas = self.regions.atlas if self.regions else ""
             self.region_atlas.setCurrentIndex(max(0, self.region_atlas.findData(atlas)))
+        self.sync_choices()
 
     def reset_regions(self):
         self.set_regions(None)
         with QSignalBlocker(self.region_targets):
             self.region_targets.setChecked(False)
 
-    def set_regions(self, regions):
+    def set_regions(self, regions, trees=None, geometry=None):
         """Show an atlas (CortexRegions) on the cortex, or remove it with None."""
         self.regions = regions
         if self.demo_selection is not None:
@@ -998,14 +1164,14 @@ class MeshView(QWidget):
                 item.setCheckState(Qt.CheckState.Checked)
                 item.setData(Qt.ItemDataRole.UserRole, (hemi_name, label))
                 self.region_list.addItem(item)
-            self.region_trees = {hemi.name: cKDTree(hemi.points) for hemi in regions.hemispheres}
+            self.region_trees = trees or {hemi.name: cKDTree(hemi.points) for hemi in regions.hemispheres}
             brain = self.presets.get("brain")
             if brain in self.checks and self.checks[brain].isChecked() and self.restore_brain is None:
                 self.restore_brain = brain  # the pial layer sits on the gray matter surface; avoid overlap
                 self.checks[brain].setChecked(False)
             count = len(self.region_items)
             if regions.surface == "pial":
-                self.atlas_hint = f"{count} regions · gray marks the medial wall."
+                self.atlas_hint = f"{count} regions across both sides. Tick to show, click a name to select."
             else:
                 self.atlas_hint = f"{count} regions predicted by E4 · estimated sides, unvalidated."
             self.region_hint.setText(self.atlas_hint)
@@ -1014,17 +1180,24 @@ class MeshView(QWidget):
         self.sync_atlas()
         self.set_region_controls(self.regions_supported)
         self.update_layer_hint()
-        self.refresh_regions()
+        self.refresh_regions(geometry)
 
-    def refresh_regions(self):
+    def refresh_regions(self, geometry=None):
         self.update_demo()
         if self.renderer is not None:
-            self.build_region_actors()
+            self.build_region_actors(geometry)
             self.render()
 
-    def build_region_actors(self):
+    def build_region_actors(self, geometry=None):
         if self.renderer is None:
             return
+        # Keep the old actors live until both replacements are ready.
+        replacements = []
+        if self.regions is not None:
+            for hemi in self.regions.hemispheres:
+                colors = self.regions.vertex_colors(hemi, self.region_targets.isChecked())
+                poly = geometry[hemi.name] if geometry else region_geometry(hemi.points, hemi.triangles)
+                replacements.append((hemi, colored_actor(poly, colors)))
         for actor in self.region_actors:
             self.renderer.RemoveActor(actor)
         self.region_actors = []
@@ -1035,9 +1208,7 @@ class MeshView(QWidget):
         self.focus_colors = None
         if self.regions is None:
             return
-        for hemi in self.regions.hemispheres:
-            colors = self.regions.vertex_colors(hemi, self.region_targets.isChecked())
-            actor = colored_actor(hemi.points, hemi.triangles, colors)
+        for hemi, actor in replacements:
             self.renderer.AddActor(actor)
             self.region_actors.append(actor)
             poly = actor.GetMapper().GetInput()
@@ -1066,6 +1237,8 @@ class MeshView(QWidget):
 
     def queue_visibility(self):
         self.update_demo()
+        if self.demo_entries:
+            self.draw_entries()
         if self.surface_cache and not self.visibility_timer.isActive():
             self.visibility_timer.start()
 
@@ -1265,6 +1438,7 @@ class MeshView(QWidget):
                 self.region_list.setCurrentItem(item)
                 self.region_list.scrollToItem(item)
         self.selected_key = key
+        self.pick_point = None if point is None else np.asarray(point, dtype=float)
         self.update_selection_actions()
         self.region_picked_label.setText(name)
         self.update_pick_caption()
@@ -1276,20 +1450,23 @@ class MeshView(QWidget):
             if not self.window().isFullScreen() and self.style().styleHint(QStyle.StyleHint.SH_Widget_Animate):
                 self.pulse.start()
         if point is not None:
-            from vtkmodules.vtkFiltersSources import vtkSphereSource
-            from vtkmodules.vtkRenderingCore import vtkActor, vtkPolyDataMapper
-            sphere = vtkSphereSource()
-            sphere.SetCenter(*point)
-            sphere.SetRadius(2.5)
-            mapper = vtkPolyDataMapper()
-            mapper.SetInputConnection(sphere.GetOutputPort())
-            marker = vtkActor()
-            marker.SetMapper(mapper)
-            marker.PickableOff()
-            marker.UseBoundsOff()
-            self.renderer.AddActor(marker)
-            self.pick_props.append(marker)
+            self.pick_props.append(self.point_marker(point, 2.5))
         self.render()
+
+    def point_marker(self, point, radius):
+        from vtkmodules.vtkFiltersSources import vtkSphereSource
+        from vtkmodules.vtkRenderingCore import vtkActor, vtkPolyDataMapper
+        sphere = vtkSphereSource()
+        sphere.SetCenter(*point)
+        sphere.SetRadius(radius)
+        mapper = vtkPolyDataMapper()
+        mapper.SetInputConnection(sphere.GetOutputPort())
+        marker = vtkActor()
+        marker.SetMapper(mapper)
+        marker.PickableOff()
+        marker.UseBoundsOff()
+        self.renderer.AddActor(marker)
+        return marker
 
     def clear_pick(self):
         self.pulse.stop()
@@ -1297,6 +1474,8 @@ class MeshView(QWidget):
             self.animate_focus(0.0)
             self.focus_colors = None
         self.selected_key = None
+        self.confirmed_preview = None
+        self.pick_point = None
         self.update_selection_actions()
         if self.dimmed:
             self.update_dimming()

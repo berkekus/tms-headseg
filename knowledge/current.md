@@ -25,7 +25,7 @@ sources:
 
 ## Workbench atlas review — 2026-12-15
 
-The local MNI152 demo supports DK40 and a2009s. Both workspaces now separate tissue, surface and region controls from camera reset. [EXP-012](experiments/workbench-atlas-ui.md) records 132 passing tests and native Windows checks. A Module B UI demo supports manual region confirmation and JSON export without fMRI. Physical touchpad and cross-platform review remain open.
+The local MNI152 demo supports DK40 and a2009s. Both workspaces now separate tissue, surface and region controls from camera reset. [EXP-012](experiments/workbench-atlas-ui.md) records 132 passing tests and native Windows checks. The Module B demo supports manual surface points, region vertex means, consecutive distances, notes and PDF/JSON export without fMRI. Physical touchpad and cross-platform review remain open.
 
 ## Functional map intake — 2026-12-09
 

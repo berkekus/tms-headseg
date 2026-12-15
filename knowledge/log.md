@@ -2,6 +2,8 @@
 
 ## 2026-12-15
 
+- [EXP-012](experiments/workbench-atlas-ui.md) documents the guided Anatomy review panel, atlas controls and technical PDF checks.
+- [EXP-012](experiments/workbench-atlas-ui.md) adds full-screen atlas loading and multi-entry anatomical review checks.
 - [EXP-012](experiments/workbench-atlas-ui.md) records the full-screen checkbox and rendering follow-up.
 - [EXP-012](experiments/workbench-atlas-ui.md) adds shared header and account controls, plus manual region confirmation and demo JSON checks.
 - Extended [EXP-012](experiments/workbench-atlas-ui.md) with native checks of camera direction, region focus and isolation, and slider preview behavior.

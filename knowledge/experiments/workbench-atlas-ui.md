@@ -49,11 +49,21 @@ Sliders coalesce intermediate values with a 40 ms timer and commit on release. I
 
 A subsequent run passed 132 tests, including a simulated account-button release just beyond its edge, sign-in window controls and separate preview and confirmation states. Native Windows checks covered the dark account form, a technical warning banner and Physician review. A Qt-driven MNI152 canvas pick was confirmed, exported to a temporary JSON file and checked for matching side. Changing the atlas disabled demo export. Full screen returned to the prior window state. No physical touchpad or comparative speed measurement was used.
 
-The [manual selection demo](../../tools/mri_prototype/README.md#module-b-manual-selection-demo) is an interface exploration requested for Module B. It uses existing labels and keeps confirmation separate from visibility. It does not establish a downstream data contract or validate a functional region, coordinate or treatment decision.
+The [manual selection demo](../../tools/mri_prototype/README.md#anatomy-review) is an interface exploration requested for Module B. It uses existing labels and keeps confirmation separate from visibility. It does not establish a downstream data contract or validate a functional region, coordinate or treatment decision.
 
 ## Full-screen follow-up
 
 Visibility changes now reuse full-surface normals and update polygon connectivity only for changed hemispheres. Full screen retains the Qt framebuffer and uses immediate highlights and focus. The error banner centers its text with the icon. Fourteen focused tests passed. In a native full-screen MNI152 run, Qt toggled a left checkbox off and on, verified the left polygon count and unchanged right cell array, and clicked the canvas after each toggle. The captured window showed the atlas. This cannot exclude transient black frames on other graphics configurations.
+
+## Atlas switching and manual anatomy review
+
+Atlas choices are inline. The loader prepares CPU surface geometry and spatial indices before the UI replaces the visible actors. In a native Physician run, Qt clicked DK40 and a2009s in full screen. The first load preserved canvas dimensions and the captured views displayed both atlases. The run added a surface point, a note and a region mean, checked exported JSON and a PDF signature, and verified that switching atlas cleared the entries. A focused suite of 19 checks passed, including a synthetic 5 mm separation and note escaping. These checks do not rule out a transient display issue on other graphics configurations.
+
+The [review workflow](../../tools/mri_prototype/README.md#anatomy-review) now exports a v2 list of model-space observations. Entries are transient. No functional data were used.
+
+## Guided Anatomy review
+
+The interface now names this workflow Anatomy review. It separates choosing, confirming and reviewing entries. A native Physician run with the MNI152 example exercised light and dark layouts, atlas switching and report generation. The rendered sample PDF contained a surface click and a vertex mean, separate RAS columns, a distance and three coordinate projections. Projections are shown only when space permits. They do not represent MRI slices. The 18 focused region and E4 tests passed, including step progression and multi-page export with long notes.
 
 ## Limits
 

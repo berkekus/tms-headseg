@@ -137,6 +137,8 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(self.app.palette().color(QPalette.ColorRole.Base).name(), "#ffffff")
         session = WorkspaceSession(self.app, self.store)
         session.start()
+        self.assertTrue(session.dialog.isMaximized())
+        self.assertFalse(session.dialog.isFullScreen())
 
         def close_session():
             if session.dialog is not None:
