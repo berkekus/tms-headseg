@@ -33,9 +33,10 @@ def write_plans():
     """E4's frozen plan with only the dataset name changed (same architecture, so E4 weights fit)."""
     plans = json.loads(E4_PLANS.read_text(encoding="utf-8"))
     plans["dataset_name"] = e5_data.DATASET
-    text = json.dumps(plans, indent=2) + "\n"
-    if not PLANS.is_file() or PLANS.read_text(encoding="utf-8") != text:
-        PLANS.write_text(text, encoding="utf-8")
+    # LF on every platform: the notebook embeds the text and Colab writes it with LF, so the hash must match that.
+    data = (json.dumps(plans, indent=2) + "\n").encode("utf-8")
+    if not PLANS.is_file() or PLANS.read_bytes() != data:
+        PLANS.write_bytes(data)
     return e5_data.sha256(PLANS)
 
 

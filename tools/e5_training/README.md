@@ -38,12 +38,11 @@ python tools\e5_training\build_e5_notebook.py
 ```
 
 1. Upload `handoff_e5.zip` and `handoff_e5.zip.sha256` to `My Drive/TMS_E5/`.
-2. Open [E5_Colab.ipynb](E5_Colab.ipynb) in Colab (L4 or A100). Setup, archive check and preview need no switch.
-3. `ACKNOWLEDGE_E5_DATA = True` → preprocessing (once per experiment, both folds use it).
-4. Per fold (`FOLD = 0`, then `1`): `RUN_5_EPOCH_PILOT = True`, then `RUN_100_EPOCH_MAIN = True`. Both start from E4's weights.
-5. Results go to `My Drive/TMS_E5/runs/<EXPERIMENT_ID>/` (checkpoints every epoch; `RESUME_MAIN = True` continues an interrupted run).
+2. Open [E5_Colab.ipynb](E5_Colab.ipynb) in Colab, choose an L4 (or A100) GPU, then *Runtime → Run all* and allow Drive access. No settings to change.
 
-Rebuild the notebook after `e5_thresholds.json` changes; the notebook embeds it and refuses the 100-epoch run until its state is `accepted`. The archive is data only (images, labels, split, manifest, E4 weights); every helper the notebook runs is embedded and hashed in it.
+Run all does setup, archive check, preview, preprocessing, the five-epoch pilots of fold 0 and 1, then the 100-epoch runs of fold 0 and 1, all starting from E4's weights. Finished steps are skipped and interrupted runs continue from their own checkpoint, so after a disconnect Run all is simply started again. At the end it releases the GPU runtime; results stay in `My Drive/TMS_E5/runs/<EXPERIMENT_ID>/`.
+
+The notebook embeds `e5_thresholds.json`: while its state is not `accepted`, Run all stops after the pilots. Rebuild the notebook after the thresholds are accepted. The archive is data only (images, labels, split, manifest, E4 weights); every helper the notebook runs is embedded and hashed in it.
 
 ### Local
 

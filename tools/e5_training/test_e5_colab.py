@@ -164,6 +164,14 @@ class NotebookTest(unittest.TestCase):
         self.assertNotIn("TMS_E4", text)
         self.assertEqual(set(notebook["metadata"]["e5_embedded_sha256"]), set(build_e5_notebook.EMBEDDED_FILES))
 
+    def test_embedded_plan_hash_matches_contract_as_colab_writes_it(self):
+        """Colab writes embedded text with LF; the contract must hash that, not a Windows CRLF copy."""
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp:
+            contract = build_package(tmp, fake_raw(Path(tmp) / "raw"))
+            embedded = (Path(tmp) / "e5_plans.json").read_text(encoding="utf-8")
+        self.assertEqual(hashlib.sha256(embedded.encode("utf-8")).hexdigest(), contract["plans_sha256"])
+
 
 if __name__ == "__main__":
     unittest.main()
