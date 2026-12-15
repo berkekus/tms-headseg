@@ -182,7 +182,9 @@ def stylesheet(dark=False):
             QPushButton#primary:hover { background: #13867c; }
             QPushButton#primary:disabled { background: #263542; color: #9bb0c1; }
             QLabel#welcomeMark { color: #80e0cf; }
-            QLabel#demoStatus { background: #203e58; color: #d0e9ff; }
+            QWidget#reviewCard { background: #173338; border-color: #376367; }
+            QLabel#reviewStep { color: #91e6d4; }
+            QLabel#demoStatus, QLabel#reviewMeasure { color: #dbebed; }
             QToolButton#importOptions:hover, QToolButton#importOptions[menuOpen="true"] { color: #b4fff3; background: #21474a; }
             QLabel#pickedRegion { background: #164942; color: #ddfff6; }
             QLineEdit:disabled, QDoubleSpinBox:disabled, QComboBox:disabled { color: #acc1d0; }
@@ -211,7 +213,10 @@ def stylesheet(dark=False):
         QFrame#authCard QLineEdit { min-height: 27px; font-size: 16px; }
         QListWidget#regionList::indicator { width: 17px; height: 17px; border: 1px solid #869eaf; border-radius: 5px; background: #ffffff; }
         QListWidget#regionList::indicator:checked { background: #168447; border-color: #116b39; image: url("__ICONS__/check.svg"); }
-        QLabel#demoStatus { padding: 7px; background: #e6f0fd; color: #244b77; border-radius: 7px; }
+        QWidget#reviewCard { background: #eef8f6; border: 1px solid #afdcd4; border-radius: 10px; }
+        QLabel#reviewStep { font-size: 16px; font-weight: 600; color: #106359; }
+        QLabel#demoStatus { font-size: 14px; color: #243449; }
+        QLabel#reviewMeasure { font-size: 13px; color: #385969; }
         QPushButton#closeNotice { min-width: 26px; min-height: 26px; padding: 2px; border: 0; background: transparent; color: #465768; font-size: 19px; }
         QPushButton#closeNotice:hover, QPushButton#closeNotice:focus { background: rgba(20,40,60,0.09); }
         QMenu::item:disabled { color: #899aa8; }
@@ -252,6 +257,8 @@ def stylesheet(dark=False):
                                                left: 14px; top: 2px; padding: 0 6px 3px 6px; }
         QPushButton, QToolButton#importOptions { min-height: 22px; min-width: 76px; padding: 7px 12px; font-size: 13px;
                                                 background: #ffffff; border: 2px solid #d6e0e8; border-radius: 9px; color: #334b61; }
+        QPushButton#atlasChoice { min-width: 0; padding: 5px 4px; }
+        QPushButton#atlasChoice:checked { background: #0f766e; color: white; border-color: #0f766e; }
         QPushButton:hover { background: #f0fdfa; border-color: #88bdb5; color: #115e59; }
         QPushButton:pressed { background: #d5eee8; border-color: #0f766e; }
         QPushButton:focus { border-color: #0f766e; }

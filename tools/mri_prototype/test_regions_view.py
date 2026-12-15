@@ -182,6 +182,37 @@ class RegionViewTest(unittest.TestCase):
         view.set_regions(None)
         self.assertIsNone(view.demo_selection)
 
+    def test_points_distance_notes_and_removal(self):
+        from region_review import review_record, write_review
+        view = self.view
+        view.set_region_controls(True, "Ready")
+        view.set_regions(fake_regions())
+        view.demo_toggle.click()
+        self.assertIn("1 / 3", view.review_step.text())
+        for y, z in ((1, 0), (4, 4)):
+            view.show_pick([-40, y, z], "Left precentral", ("lh", 1))
+            self.assertIn("2 / 3", view.review_step.text())
+            view.confirm_demo.click()
+            self.assertIn("3 / 3", view.review_step.text())
+            self.assertFalse(view.confirm_demo.isEnabled())
+        view.edit_note("<sample>")
+        record = review_record(view.demo_entries)
+        self.assertEqual(record["distances"][0]["straight_line_mm"], 5)
+        self.assertEqual(record["entries"][1]["note"], "<sample>")
+        with tempfile.TemporaryDirectory() as directory:
+            pdf = Path(directory) / "review.pdf"
+            write_review(pdf, view.demo_entries, pdf=True)
+            self.assertTrue(pdf.read_bytes().startswith(b"%PDF"))
+            long_entries = [dict(view.demo_entries[0], note="Review " * 70) for _ in range(12)]
+            write_review(pdf, long_entries, pdf=True)
+            self.assertGreater(pdf.read_bytes().count(b"/Type /Page"), 2)
+        self.assertEqual(record["entries"][1]["method"], "surface_click")
+        view.remove_demo.click()
+        self.assertEqual(len(view.demo_entries), 1)
+        self.assertEqual(view.demo_note.text(), "")
+        view.clear_demo.click()
+        self.assertFalse(view.demo_entries)
+
     def test_small_click_motion_picks_but_a_returning_drag_does_not(self):
         canvas = QWidget()
         self.addCleanup(canvas.close)

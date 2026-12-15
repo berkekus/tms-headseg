@@ -437,7 +437,8 @@ class Window(LauncherWindow):
         self.reference_shell = centered_page(self.reference_page)
         self.tabs.addTab(self.reference_shell, "Reference tools")
         self.mesh_view = MeshView()
-        self.demo_export = self.export_menu.addAction("Module B demo selection (JSON)...", self.export_demo)
+        self.demo_export = self.export_menu.addAction("Anatomy review (JSON)...", self.export_demo)
+        self.demo_pdf = self.export_menu.addAction("Anatomy report (PDF)...", lambda: self.export_demo(pdf=True))
         self.mesh_view.demo_changed.connect(self.update_demo_export)
         self.mesh_view.detail_requested.connect(self.change_surface_detail)
         self.mesh_view.regions_requested.connect(self.change_regions)
@@ -768,13 +769,13 @@ class Window(LauncherWindow):
             return
 
         def load():
-            if predicted:
-                return load_predicted_regions(model)
-            from mesh_viewer import regions_module
-            return regions_module().subject_regions(model.directory, atlas)
+            from mesh_viewer import prepare_atlas, regions_module
+            regions = (load_predicted_regions(model) if predicted else
+                       regions_module().subject_regions(model.directory, atlas))
+            return prepare_atlas(regions)
 
-        def loaded(regions):
-            view.set_regions(regions)
+        def loaded(prepared):
+            view.set_regions(*prepared)
             source = "E4 prediction" if predicted else atlas
             self.feedback.setText(f"{source} · {len(view.region_items)} regions. Select a name or click the brain.")
 
@@ -782,7 +783,8 @@ class Window(LauncherWindow):
             view.sync_atlas()
             view.region_hint.setText("Could not load this atlas. Choose another or try again.")
 
-        self.run_task(load, loaded, on_error=failed, error_title="Could not show brain regions",
+        view.region_hint.setText(f"Loading {atlas}...")
+        self.run_task(load, loaded, on_error=failed, inline=True, error_title="Could not show brain regions",
                       recovery=("Check the E4 region files and retry." if predicted else
                                 "Check the model’s cortical surfaces and atlas files."),
                       activity="Loading brain regions")
@@ -826,24 +828,26 @@ class Window(LauncherWindow):
 
     def update_demo_export(self):
         self.demo_export.setEnabled(self.mesh_view.demo_selection is not None and not self.busy)
+        self.demo_pdf.setEnabled(self.demo_export.isEnabled())
         self.export_files.setEnabled(not self.busy and (self.demo_export.isEnabled() or self.export_source is not None))
         self.export_files.setToolTip("Export a head model or confirmed demo selection." if self.export_files.isEnabled()
-                                     else "Build an exportable model or confirm a Module B demo region first.")
+                                     else "Build an exportable model or add an anatomy review entry first.")
 
-    def export_demo(self):
-        import json
-        selection = self.mesh_view.demo_selection
-        if self.busy or selection is None:
+    def export_demo(self, pdf=False):
+        from region_review import write_review
+        if self.busy or not self.mesh_view.demo_entries:
             return
-        path, _ = QFileDialog.getSaveFileName(self, "Save demo selection", "module-b-demo.json", "JSON (*.json)")
+        suffix = "pdf" if pdf else "json"
+        path, _ = QFileDialog.getSaveFileName(self, "Save anatomy review", f"anatomy-review.{suffix}",
+                                               f"{suffix.upper()} (*.{suffix})")
         if not path:
             return
         try:
-            Path(path).write_text(json.dumps(selection, indent=2), encoding="utf-8")
-        except OSError as error:
-            self.show_notice("error", "Selection could not be saved", str(error))
+            write_review(path, self.mesh_view.demo_entries, pdf)
+        except (OSError, ValueError) as error:
+            self.show_notice("error", "Review could not be saved", str(error))
         else:
-            self.show_notice("success", "Demo selection saved", Path(path).name)
+            self.show_notice("success", "Review saved", Path(path).name)
 
     def choose_export(self):
         path, _ = QFileDialog.getSaveFileName(self, "Name a new folder for the exported model", str(Path.home() / "head_model"))
@@ -968,7 +972,7 @@ class Window(LauncherWindow):
     def run_task(self, function, callback, failure="Could not load: ", on_error=None,
                  error_title="Unable to open the selected input",
                  recovery="Check the selected file or folder, then try again.",
-                 activity="Preparing preview"):
+                 activity="Preparing preview", inline=False):
         if self.busy:
             return
         self.feedback.setProperty("notice", None)
@@ -977,8 +981,11 @@ class Window(LauncherWindow):
         self.activity_name = activity
         self.activity_clock.start()
         self.refresh_activity()
-        self.notifications.setCurrentWidget(self.activity_banner)
-        self.activity_timer.start()
+        # The atlas panel has its own progress text. Keep the GL viewport at a
+        # constant size instead of inserting and removing the activity banner.
+        if not inline:
+            self.notifications.setCurrentWidget(self.activity_banner)
+            self.activity_timer.start()
         if self.volume is None:
             for panel in self.panels:
                 panel.canvas.set_empty_message("Preparing preview…\nSlices appear when loading completes.")
@@ -989,7 +996,7 @@ class Window(LauncherWindow):
             except Exception as error:
                 failed("Preview could not be displayed: " + (str(error) or type(error).__name__))
                 return
-            if self.physician is not None and self.tabs.currentWidget() is self.mesh_view:
+            if inline or (self.physician is not None and self.tabs.currentWidget() is self.mesh_view):
                 set_message(self.feedback, "success", self.feedback.text())
                 self.notifications.setCurrentWidget(self.ready_banner)
             else:
@@ -1261,7 +1268,7 @@ class WorkspaceSession(QObject):
     def open_sign_in(self, role=None, *, animate=False):
         self.dialog = SignIn(self.store, role=role, animate=animate)
         self.dialog.finished.connect(self.finish_sign_in)
-        self.dialog.show()
+        self.dialog.showMaximized()
 
     def finish_sign_in(self, _):
         account = self.dialog.account

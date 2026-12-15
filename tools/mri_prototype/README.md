@@ -107,7 +107,7 @@ estimates are withdrawn instead of counting down indefinitely. Batch estimates
 use the median of at least two completed cases in that batch and cover only
 queued cases, excluding the active case. All estimates may change.
 
-Sign-in opens in a resizable window. The workspace starts maximized within the available desktop, respecting display scaling
+Sign-in and the workspace start maximized within the available desktop, respecting display scaling
 and the taskbar. Inspection controls scroll on shorter displays; smaller windows
 can scroll the inspection page instead of clipping slice controls.
 The E1/E2 inference page also scrolls in shorter windows so model settings and
@@ -152,12 +152,13 @@ Select **3D view** to rotate with left drag, pan with Shift-drag, and zoom with 
 
 **Show MRI slice planes** places the three current MRI slices into the same physical coordinate system as the mesh. Slice positions and contrast follow the inspection tab's controls. Original mesh node coordinates are retained in subject-world millimeters; the MRI affine places the image planes. No additional mesh transform, smoothing, decimation, or registration is applied. Visual checks remain necessary; bounding-box overlap alone does not establish anatomical alignment.
 
-### Module B manual selection demo
+### Anatomy review
 
-1. Use **Open > Head model folder** with a compatible model, such as the MNI152 example below. In **3D view**, select **Module B demo**. Choose DK40 in **Brain regions**.
-2. Click a visible region on the surface or select a name from the list. A green check controls visibility only. Check the side and name, then press **Use region**.
-3. Inspect other regions freely. **Replace** explicitly changes the confirmed region. **Clear** removes confirmation. Use **Export > Module B demo selection (JSON)** before switching the atlas, model or saved view. Reloading regional data clears confirmation.
-4. The JSON records the atlas, side, internal label index, display name and source. It excludes scan paths, patient identifiers and coordinates. It is a standalone demonstration of manual choice, separate from saved views. There is no fMRI analysis, clinical targeting or automated recommendation.
+1. Use **Open > Head model folder** with a compatible model, such as the MNI152 example below. In **3D view**, select **Anatomy review**. In **Brain regions**, choose a cortical atlas. **Off** restores the tissue view. DK40 provides broader regions and a2009s offers finer subdivisions.
+2. Select a name and press **Add region** for its mean vertex position. This position can be outside the surface. Click the visible cortex and press **Add point** for the picked surface location. Green checks control visibility only.
+3. Repeat for multiple entries. Coordinates use model RAS in mm. The selected entry shows its straight-line distance to the preceding entry in the list. **Remove** recomputes the adjacent distances. The selected manual marker is gold and the other manual markers are cyan.
+4. Select an added entry to edit its note. Avoid identifying information. **Export** offers JSON (module-b-demo-v2) and a PDF report. Both include coordinates, notes and distances. The PDF lists R, A and S separately, with the distance from the preceding row, the source, the measurement method and UTC export time. Short reports include three coordinate projections at a common scale. Projected points can overlap. Export before switching models or atlases, reloading regional data or leaving the study. Entries are held in memory and separate from saved views.
+5. This demo provides anatomical review only. It performs no fMRI analysis or clinical targeting. E4 predictions and estimated sides are unvalidated.
 
 ### Explore an atlas
 
@@ -166,7 +167,7 @@ From Physician, choose **Open existing head model…** and select the complete m
 1. Choose **3D view → Tissues → Brain** for an unobstructed view.
 2. In **Brain regions**, select **DK40** (34 regions per side) or **a2009s** (74 per side). These atlases ship with the app. A compatible SimNIBS installation can also supply HCP-MMP1. A surface-based model needs registered sphere and pial files for both hemispheres. E4 provides a separate, predicted DK40 preview.
 3. Filter the list with **Both**, **Left** or **Right**. Search by side, label or group, for example `left M1`. Hover over a name for the original atlas label. Select the name to highlight a region. Clicking the cortex also marks the point and locates the row. Dragging rotates the model. The temporary highlight is excluded from saved views.
-4. **Focus** centers the selected region while preserving viewing direction. **Dim other regions** is temporary. **Isolate** changes visibility in the saved view. Choose **Show all** to display the entire atlas again. Use the checkboxes for visibility. **Show all** and **Hide all** apply to the whole atlas even during search. **Highlight M1 and approximate DLPFC** colors the corresponding groups red and orange. These are display aids without clinical target validation.
+4. **Center region** centers the selected region while preserving viewing direction. **Dim other regions** is temporary. **Show only this** hides the other atlas regions on both sides. Choose **Show all regions** to display the entire atlas again. Use the checkboxes for visibility. **Show all regions** and **Hide all regions** apply to the whole atlas even during search. **Highlight M1 and approximate DLPFC** colors the corresponding groups red and orange. These are display aids without clinical target validation.
 5. The atlas replaces the overlapping brain layer. **Off** removes the atlas and restores that layer if it was previously visible. See the [region mapping guide](../brain_regions/README.md).
 
 To preload an existing model without starting CHARM:
