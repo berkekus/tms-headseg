@@ -1,0 +1,9 @@
+files = ["dist/MRI Workbench Trial.app"]
+symlinks = {"Applications": "/Applications"}
+icon = "Workbench.icns"
+background = "Install.png"
+window_rect = ((180,120),(680,420))
+icon_size = 112
+text_size = 13
+icon_locations = {"MRI Workbench Trial.app":(174,215),"Applications":(506,215)}
+format = "UDZO"

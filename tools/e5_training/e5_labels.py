@@ -1,4 +1,4 @@
-"""Training labels for E5: E4's tissues with DKT31 cortical regions (D-005).
+"""Training labels for E5: E4's tissues with DKT31 cortical regions (D-006).
 
 Two sources, one label layout (0–5 tissues, 6–36 the 31 DKT31 regions without hemisphere, 37 ignore):
 

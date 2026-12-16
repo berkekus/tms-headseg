@@ -1,4 +1,4 @@
-"""Score predicted cortical regions against Mindboggle-101's manually edited DKT31 labels (EXP-011, D-005).
+"""Score predicted cortical regions against Mindboggle-101's manually edited DKT31 labels (EXP-011, D-006).
 
 Predictions are E4-style run folders (`prediction_regions.nii.gz` + `region_labels.json`, regions without
 hemisphere; the side comes from the brain's symmetry plane) or charm region volumes from volume_labels.py.

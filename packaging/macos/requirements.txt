@@ -1,0 +1,3 @@
+-r ../../tools/mri_prototype/requirements.txt
+pyinstaller==6.22.3
+dmgbuild==2.0.0

@@ -1,6 +1,6 @@
 # E5: E4 fine-tuned to DKT31 regions (Dataset005)
 
-Implements [D-005](../../knowledge/decisions/005-e4-dkt31-regions.md): E4's cortical map moves from DK40 (34 regions) to DKT31 (31 regions), and the model is fine-tuned on Mindboggle-101's manually edited labels. The plan and results are in [EXP-012](../../knowledge/experiments/e5-dkt31-finetune.md). E4 stays in use until E5 passes the switch thresholds.
+Implements [D-006](../../knowledge/decisions/006-e4-dkt31-regions.md): E4's cortical map moves from DK40 (34 regions) to DKT31 (31 regions), and the model is fine-tuned on Mindboggle-101's manually edited labels. The plan and results are in [EXP-013](../../knowledge/experiments/e5-dkt31-finetune.md). E4 stays in use until E5 passes the switch thresholds.
 
 ## Labels
 

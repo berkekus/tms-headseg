@@ -1,4 +1,4 @@
-"""Build Dataset005_E5DKT: E4 fine-tuned to DKT31 regions on Mindboggle-101's manual labels (D-005).
+"""Build Dataset005_E5DKT: E4 fine-tuned to DKT31 regions on Mindboggle-101's manual labels (D-006).
 
 Steps (all data outside Git):
 
@@ -8,7 +8,7 @@ Steps (all data outside Git):
           the Mindboggle subjects with E4 tissues + manual DKT31 regions, and E4's 83 charm subjects with
           their DK40 labels converted to DKT31. Also writes the two-fold split and a manifest.
 
-Split (D-005): fold 0 "manual" trains on Mindboggle MMRR-21, NKI-RS-22 and Extra-18 and validates on
+Split (D-006): fold 0 "manual" trains on Mindboggle MMRR-21, NKI-RS-22 and Extra-18 and validates on
 NKI-TRT-20; fold 1 "mixed" adds E4's 67 charm training subjects to training and its 16 validation subjects
 to validation. NKI-RS-22-3 and NKI-RS-22-14 are the same people as two NKI-TRT-20 subjects (README:
 NKI_Rockland 1427581, 3808535) and are left out. OASIS-TRT-20, the test cohort, is never read here.

@@ -10,6 +10,17 @@ generated:
 
 # Source Catalog
 
+- [Structural MRI localization studies](anatomical-localization-studies.md) records seven references for the two template exercises, accessed 2026-12-16.
+
+## User-supplied Physician demo reference (2026-11-20)
+
+- Filename: `mri-workbench-save-and-resume-smooth.mp4`; user supplied the local Downloads path explicitly after remote materialization failed.
+- Bytes: 12,077,038; SHA-256 `3376bab94bf75529c70d0f234e0020f70b7b5ff2e024c2e61f2da5118220d291`.
+- Locally decoded: 1440 x 960, 60 fps, 7,404 frames; last timestamp 123.3833333 s. Sampled scenes at 0-120 s were inspected.
+- The video is labeled Design concept / Illustrative data. It supplies the requested visual format and sequence, not measured evidence of actual application operations or model quality.
+- Workspace/sign-in and new-study material appears near 5-20 s, saved head-model opening near 45-50 s, colored regions near 60 s, and save/resume near 70-95 s. The user additionally requested registration and explicit new/saved Physician study steps.
+- [Reference analysis and actual-UI replacement](../experiments/workbench-demo-video-20261120.md).
+
 Catalog updated: 2026-11-02. Original project PDFs are not copied into this repository. Request the matching artifact from the project team and compare its checksum; a filename alone is not a revision identifier.
 
 ## Project PDFs

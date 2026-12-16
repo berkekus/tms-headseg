@@ -14,13 +14,13 @@ from nibabel.filebasedimages import ImageFileError
 from PySide6.QtCore import QTimer, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QTextCursor
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
+    QFileDialog, QFormLayout, QHBoxLayout, QLabel,
     QLineEdit, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QVBoxLayout, QWidget,
 )
 
 from inference_runner import InferenceJob, InferenceRunner
 from time_estimates import duration, prediction_progress
-from visual_theme import bind_disclosure, compact_action, compact_choice
+from visual_theme import Choice, RowCheckBox, bind_disclosure, compact_action, compact_choice
 
 
 TECHNICAL_ONLY = ("E3", "E4")
@@ -51,7 +51,7 @@ class InferencePanel(QWidget):
         form = QFormLayout(self.inputs)
         form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         form.setFormAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
-        self.experiment = QComboBox()
+        self.experiment = Choice()
         self.experiment.addItems(self.experiments)
         compact_choice(self.experiment)
         self.experiment.setAccessibleName("Segmentation model version")
@@ -82,16 +82,16 @@ class InferencePanel(QWidget):
         advanced = QWidget()
         advanced_form = QFormLayout(advanced)
         advanced_form.setContentsMargins(0, 0, 0, 0)
-        self.device = QComboBox()
+        self.device = Choice()
         self.device.addItem("CPU (this computer)", "cpu")
         self.device.addItem("NVIDIA GPU (CUDA)", "cuda")
         self.device.setItemData(1, "Requires a compatible NVIDIA GPU and CUDA inference runtime.", Qt.ItemDataRole.ToolTipRole)
         compact_choice(self.device)
         advanced_form.addRow("Run on", self.device)
-        self.tta = QCheckBox("Use mirrored inputs (extra passes; slower)")
+        self.tta = RowCheckBox("Use mirrored inputs (extra passes; slower)")
         self.tta.setToolTip("Averages extra mirrored predictions. Use the same setting when comparing results.")
         advanced_form.addRow("", self.tta)
-        self.assume_mm = QCheckBox("Assume millimetres when MRI units are missing (E1 only)")
+        self.assume_mm = RowCheckBox("Assume millimetres when MRI units are missing (E1 only)")
         self.assume_mm.setToolTip("Explicitly use the provisional original handoff assumption; this does not repair headers or validate physical scale.")
         advanced_form.addRow("", self.assume_mm)
         form.addRow("", advanced)
@@ -391,7 +391,7 @@ class InferencePanel(QWidget):
             self.log_toggle.setChecked(True)
         self.set_available(self.available)
         self.busy_changed.emit()
-        self.notice.emit("info" if runner.cancelled else "success" if complete else "error",
+        self.notice.emit("warning" if runner.cancelled else "success" if complete else "error",
                          "Inference cancelled" if runner.cancelled else "Prediction generated" if complete else "Inference failed",
                          message)
         if complete:

@@ -30,7 +30,14 @@ class Volume:
         return np.asarray(self.image.dataobj)
 
 
-def read_image(path, assume_mm=False):
+@dataclass
+class FunctionalMap:
+    path: Path
+    values: np.ndarray
+    peak: float
+
+
+def read_image(path, assume_mm=False, *, require_3d=False):
     path = Path(path).expanduser().resolve()
     if not str(path).lower().endswith((".nii", ".nii.gz")):
         raise ValueError("Choose a NIfTI file (.nii or .nii.gz). DICOM is not supported.")
@@ -38,12 +45,14 @@ def read_image(path, assume_mm=False):
         image = nib.load(path)
         if not isinstance(image, (nib.Nifti1Image, nib.Nifti2Image)):
             raise ValueError("Only NIfTI volumes are supported.")
+        if require_3d and len(image.shape) != 3:
+            raise ValueError("Choose a processed 3D functional map. BOLD time series are not supported.")
         if len(image.shape) < 3 or any(size != 1 for size in image.shape[3:]) or min(image.shape[:3]) < 2:
             raise ValueError("Choose one 3D volume with at least two voxels on each spatial axis.")
         if prod(image.shape) > MAX_VOXELS:
             raise ValueError("Volume exceeds the prototype limit of 128 million voxels.")
         if image.get_data_dtype().kind not in "iuf":
-            raise ValueError("MRI data must contain real numeric voxel values.")
+            raise ValueError("Image data must contain real numeric voxel values.")
         affine = np.array(image.affine, dtype=float, copy=True)
         if (not np.isfinite(affine).all()
                 or abs(np.linalg.det(affine[:3, :3])) < 1e-12
@@ -114,6 +123,27 @@ def load_labels(path, volume, assume_mm=False):
     if not np.any(result):
         raise ValueError("No tissue labels overlap the MRI display grid.")
     return path, result, np.unique(result[result > 0]).astype(int)
+
+
+def load_functional_map(path, volume):
+    """Read scalar values on the exact T1 source grid and match its display grid."""
+    if volume.units_assumed:
+        raise ValueError("The T1 needs explicit spatial units for functional overlays.")
+    path, image, _ = read_image(path, require_3d=True)
+    if image.shape != volume.source_shape:
+        raise ValueError("The functional map must match the T1 source grid dimensions.")
+    corners = np.array(list(product(*[(0, n - 1) for n in image.shape])))
+    delta_mm = nib.affines.apply_affine(image.affine - volume.source_affine, corners)
+    if not np.all(np.linalg.norm(delta_mm, axis=1) <= .01):
+        raise ValueError("The functional map coordinates do not match the T1 source grid.")
+
+    # Use the verified T1 affine to avoid sampling errors from header rounding.
+    aligned = nib.as_closest_canonical(nib.Nifti1Image(image.dataobj, volume.source_affine))
+    if aligned.shape != volume.image.shape or not np.array_equal(aligned.affine, volume.image.affine):
+        aligned = resample_from_to(aligned, (volume.image.shape, volume.image.affine), order=1)
+    values = np.asarray(aligned.dataobj, dtype=np.float32)
+    peak = max(abs(float(values.min())), abs(float(values.max())))
+    return FunctionalMap(path, values, peak)
 
 
 def slice_data(data, axis, index):

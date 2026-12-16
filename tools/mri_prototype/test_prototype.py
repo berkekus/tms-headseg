@@ -17,7 +17,7 @@ from PySide6.QtWidgets import QApplication, QDialog, QPlainTextEdit
 
 from prototype import Window
 from viewer import render_slice, label_color
-from volume import load_volume, load_labels, slice_data
+from volume import load_functional_map, load_volume, load_labels, slice_data
 
 
 class PrototypeTests(unittest.TestCase):
@@ -81,6 +81,60 @@ class PrototypeTests(unittest.TestCase):
         self.assertEqual(slice_data(volume.data, 1, 3)[2, 0], 434)
         self.assertEqual(slice_data(volume.data, 0, 0)[2, 3], 434)
 
+    def test_functional_overlay_preserves_sides_and_display_controls(self):
+        window = self.window()
+        affine = np.diag([-2., 3., 4., 1.])
+        affine[0, 3] = 8
+        t1 = self.save("functional_t1_las.nii.gz", self.data, affine)
+        values = np.zeros(self.data.shape, dtype=np.float32)
+        values[3, 2, 3] = 2.5  # RAS display x=1 (left)
+        values[1, 2, 3] = -1.25  # RAS display x=3 (right)
+        path = self.save("functional_map.nii.gz", values, affine)
+        original = path.read_bytes()
+        window.load_mri(t1)
+        self.wait_idle(window)
+        panel = next(panel for panel in window.panels if panel.axis == 2)
+        baseline = panel.canvas.image.copy()
+        with patch("prototype.QFileDialog.getOpenFileName", return_value=(str(path), "")):
+            window.functional_button.click()
+        self.wait_idle(window)
+        self.assertFalse(window.functional_controls.isHidden())
+        self.assertEqual(window.functional_map.peak, 2.5)
+        left = panel.canvas.image.pixelColor(1, 3)
+        right = panel.canvas.image.pixelColor(3, 3)
+        self.assertGreater(left.red(), left.blue())
+        self.assertGreater(right.blue(), right.red())
+        window.functional_threshold.setValue(75)
+        self.assertEqual(panel.canvas.image.pixelColor(3, 3), baseline.pixelColor(3, 3))
+        self.assertEqual(panel.canvas.image.pixelColor(1, 3), left)
+        window.functional_opacity.setValue(0)
+        self.assertEqual(panel.canvas.image, baseline)
+        window.functional_opacity.setValue(60)
+
+        shifted = affine.copy()
+        shifted[0, 3] += 2
+        window.load_functional_overlay(self.save("shifted_map.nii.gz", values, shifted))
+        self.wait_idle(window)
+        self.assertIn("coordinates do not match", window.error_message.text())
+        self.assertEqual(panel.canvas.image.pixelColor(1, 3), left)
+        window.load_mri(self.path)
+        self.wait_idle(window)
+        self.assertIsNone(panel.functional_map)
+        self.assertTrue(window.functional_controls.isHidden())
+        self.assertEqual(path.read_bytes(), original)
+
+    def test_functional_import_rejects_time_series_and_unverified_spatial_headers(self):
+        volume = load_volume(self.path)
+        affine = volume.source_affine
+        cases = (
+            (self.save("bold.nii.gz", self.data[..., None], affine), "processed 3D functional map"),
+            (self.save("unknown_units.nii.gz", self.data, affine, unit="unknown"), "units are unknown"),
+            (self.save("reflected.nii.gz", self.data, affine @ np.diag([-1., 1., 1., 1.])), "coordinates do not match"),
+        )
+        for path, message in cases:
+            with self.subTest(path=path.name), self.assertRaisesRegex(ValueError, message):
+                load_functional_map(path, volume)
+
     def test_loading_feedback_stays_visible_and_ui_responsive_until_worker_finishes(self):
         window = self.window()
         window.show_fitted()
@@ -94,7 +148,8 @@ class PrototypeTests(unittest.TestCase):
             self.app.processEvents()
             self.assertTrue(window.activity_banner.isVisible())
             self.assertIn("Opening T1 MRI", window.activity_label.text())
-            self.assertIn("Completion time is not yet known", window.activity_label.text())
+            self.assertIn("elapsed", window.activity_label.text())
+            self.assertEqual(window.activity_progress.maximum(), 0)
             self.assertFalse(window.open_button.isEnabled())
             self.assertIn("Preparing preview", window.panels[0].canvas.empty_message)
             window.tabs.setCurrentIndex(1)
@@ -152,7 +207,9 @@ class PrototypeTests(unittest.TestCase):
         self.assertEqual(action.mapTo(window, action.rect().center()), open_position)
         self.assertTrue(action.isVisible())
         self.assertTrue(window.open_button.isEnabled())
-        self.assertFalse(window.error_details_button.isVisible())
+        self.assertTrue(window.error_details_button.isVisible())
+        self.assertNotIn(str(self.root), window.error_message.text())
+        self.assertIn("missing.nii", window.error_detail)
         full_error = "<not markup> " + "long-path/" * 1000
         window.show_notice("error", "Long error", full_error)
         self.app.processEvents()

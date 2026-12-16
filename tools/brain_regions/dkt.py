@@ -1,4 +1,4 @@
-"""DK40 → DKT31 for tissue + region label volumes (D-005).
+"""DK40 → DKT31 for tissue + region label volumes (D-006).
 
 DKT31 (Klein & Tourville 2012) is DK40 without three regions: the banks of the superior temporal sulcus,
 the frontal pole and the temporal pole. Their voxels go to the nearest voxel of a remaining region, so

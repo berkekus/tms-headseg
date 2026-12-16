@@ -23,7 +23,15 @@ sources:
 
 # Current State
 
-## E4 cortical regions — 2026-12-06/07
+## Template study guide - 2026-12-16
+
+The [study guide](references/anatomical-localization-studies.md) offers two provisional reading examples. The [MNI152 exercise](experiments/workbench-atlas-ui.md) compares manual picks with atlas-specific geometric references on DK40 and a2009s. Physician views retain confirmed reviews and notes separately for each atlas. No indication or clinical target is approved.
+
+## Workbench atlas review — 2026-12-15
+
+The local MNI152 demo supports DK40 and a2009s. Both workspaces now separate tissue, surface and region controls from camera reset. [EXP-012](experiments/workbench-atlas-ui.md) records 132 passing tests and native Windows checks. Anatomy review now links points to MRI slices, compares mesh area by atlas name and reopens compatible v3 JSON. The PDF can include the visible 3D rendering. Functional analysis remains separate. Physical touchpad and cross-platform review remain open.
+
+## E4 cortical regions and DKT31 — 2026-12-06/14
 
 **Trained (measured, validation only).** E4 (`Dataset004_E4Regions`: five tissues plus 34 DK40 regions without hemisphere) completed 100 epochs on the K1 desktop GPU. On the fixed 16 validation subjects, the mean region Dice is 0.810 for IXI and 0.805 for MultiAxial; entorhinal is the lowest region. Merged tissue Dice is 0.907, against 0.914 for E2. The test hold-out is still closed. [EXP-011](experiments/region-volume-labels.md).
 
@@ -33,9 +41,23 @@ sources:
 
 **Anatomical accuracy (proposed, deferred).** Mindboggle-101 (CC BY 4.0; manually edited DKT31 labels, 31 of the 34 DK40 regions) is the candidate reference ([D21](references/datasets.md)). The user deferred the test on 2026-12-06 and agreed to the pilot on 2026-12-07. On the 20 OASIS-TRT-20 subjects, E4 reached a mean region Dice of 0.693 (precentral 0.80), 80.1% nearest-region agreement and 99.4% correct side; on 3 of them charm scored the same (0.695 against E4's 0.692), so the ceiling is the charm labels and the DK–DKT difference. Whether that is good enough for physicians is a team decision.
 
-**Decided 2026-12-14: DKT31.** The team accepted moving E4's regions to DKT31 and fine-tuning on Mindboggle's manual labels ([D-005](decisions/005-e4-dkt31-regions.md)). The successor is E5 ([EXP-012](experiments/e5-dkt31-finetune.md), [tools/e5_training](../tools/e5_training/README.md)); E4 stays in use until E5 passes the switch thresholds. E4's fair DKT31 baseline on OASIS-TRT-20 is 81.2% region agreement (Dice 0.693, precentral 0.805, side 99.4%).
+**Decided 2026-12-14: DKT31.** The team accepted moving E4's regions to DKT31 and fine-tuning on Mindboggle's manual labels ([D-006](decisions/006-e4-dkt31-regions.md)). The successor is E5 ([EXP-013](experiments/e5-dkt31-finetune.md), [tools/e5_training](../tools/e5_training/README.md)); E4 stays in use until E5 passes the switch thresholds. E4's fair DKT31 baseline on OASIS-TRT-20 is 81.2% region agreement (Dice 0.693, precentral 0.805, side 99.4%).
 
 **Next.** The team accepts or changes K1's proposed switch thresholds (`tools/e5_training/e5_thresholds.json`); the 100-epoch E5 runs wait for that. Still undecided: Workbench showing regions from one source only (team note addendum), and which model to freeze before the test hold-out opens.
+
+## Functional map intake — 2026-12-09
+
+Technical Workbench can inspect a supplied 3D activation or connectivity map on its paired T1 grid. Synthetic verification covered left/right orientation, signed colors, threshold, opacity, and rejection of invalid inputs. The initial hospital handoff needs the matching T1 and either a documented processed map or a description of the available raw acquisition and protocol. Registration, functional target selection, and clinical evaluation remain separate. [Workflow](../tools/mri_prototype/README.md#inspect-a-processed-functional-map).
+
+## Current-interface demo video - 2026-11-20
+
+**Latest delivery (version 6):** resumed the interrupted local export using the existing Physician scenario. The completed MP4 is 111.68 seconds, 1440 x 960 / 60 fps, 35,175,787 bytes; all 6,701 frames decoded and exact saved-view restoration passed. Saved the replacement successfully. Same-MRI prior E2 replay, no new inference; primary captions Turkish with two English progress detail captions. User acceptance remains pending. [Resume evidence](experiments/workbench-demo-video-20261120.md#resumed-interrupted-export-and-delivered-version-6).
+
+**Latest requested revision—Build-to-result flow (Library version 5):** the Physician opens a new MRI, clicks **Build 3D view**, sees time-compressed E2 progress, and reviews the matching completed result in that same study. Turkish progress captions are finalized. The progress values and 2:27 elapsed time come from a previously completed E2 run on the exact same Ernie MRI; no new inference was started. The E2 result is not opened through **Open saved study**. The video is **111.68 seconds, 1440 x 960 / 60 fps**; all **6,701 frames decoded**, and exact saved-view restoration passed. The later saved-study scene is only for opening the atlas-compatible MNI152 example. The app output guard and existing source remain unchanged. [Production record and provenance](experiments/workbench-demo-video-20261120.md).
+
+The preceding accepted flow used the same registration, MRI, 3D controls, Brain regions and save/resume sequence, with slower cursor travel (0.55 s) and 3D drags (15% longer). Its version 3 lasted 112.03 seconds and all 6,722 frames decoded. [Prior revision evidence](experiments/workbench-demo-video-20261120.md#accepted-flow-slower-mouse-revision).
+
+The user rejected the initial promotional edit and requested a click walkthrough under two minutes, emphasizing 3D settings and colored Brain regions. Replaced it with a **73.75-second 1080p Turkish-captioned silent walkthrough**, showing an instructional cursor, actual widget actions, 3D controls and surface-setting comparisons. Brain regions explicitly switches from E2 to the existing atlas-compatible MNI152 model: DK40/a2009s coloring, region identification/visibility and M1/DLPFC highlighting are shown. All 885 video frames decoded successfully. No application-source change, new inference, training or E3 rehearsal occurred. The replacement was saved; user acceptance is pending. [Production and verification](experiments/workbench-demo-video-20261120.md).
 
 ## Surface display defaults — 2026-11-19
 

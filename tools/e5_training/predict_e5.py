@@ -1,4 +1,4 @@
-"""Run a finished E5 model on Mindboggle subjects, the same way demo.py runs E4 (D-005).
+"""Run a finished E5 model on Mindboggle subjects, the same way demo.py runs E4 (D-006).
 
 Each T1 goes through the project's reversible RAS preparation and E2's head crop, nnU-Net predicts with
 mirroring, and the labels return to the source grid. Per subject the run folder holds

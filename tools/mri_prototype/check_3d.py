@@ -132,12 +132,16 @@ def main():
         pump(app)
         default_camera = view.view_state()["camera"]
         before = np.array(camera.GetPosition())
+        before_up = camera.GetViewUp()
         point = QPoint(view.canvas.width() // 2, view.canvas.height() // 2)
         QTest.mousePress(view.canvas, Qt.MouseButton.LeftButton, pos=point)
         QTest.mouseMove(view.canvas, point + QPoint(60, 25), delay=20)
         QTest.mouseRelease(view.canvas, Qt.MouseButton.LeftButton, pos=point + QPoint(60, 25))
         pump(app)
         assert not np.allclose(camera.GetPosition(), before), "Mouse rotation did not move the camera"
+        np.testing.assert_allclose(camera.GetViewUp(), before_up, atol=1e-6,
+                                   err_msg="Horizontal drag introduced unintended elevation")
+        assert view.renderer.GetUseDepthPeeling()
         camera.SetFocalPoint(*(np.array(camera.GetFocalPoint()) + [12, 4, -5]))
         camera.Dolly(1.5)
         camera.SetViewAngle(16)

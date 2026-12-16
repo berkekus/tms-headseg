@@ -1,0 +1,4 @@
+interface:
+  display_name: "Screenshot Capture"
+  short_description: "Capture a selected desktop window or region"
+  default_prompt: "Use $screenshot to capture just the visible synthetic Workbench test window."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Workbench Design System"
+  short_description: "Keep shared Qt colors, type and states consistent"
+  default_prompt: "Use $design-system to align button states across sign-in and the inspector."

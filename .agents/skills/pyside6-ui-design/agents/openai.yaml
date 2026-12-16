@@ -1,0 +1,4 @@
+interface:
+  display_name: "PySide6 UI Design"
+  short_description: "Build and repair Workbench Qt widget layouts"
+  default_prompt: "Use $pyside6-ui-design to fix clipped buttons on a small Workbench screen."

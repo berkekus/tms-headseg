@@ -1,4 +1,4 @@
-"""Fine-tune E4 to DKT31 regions (E5, Dataset005_E5DKT) on the local Windows GPU (D-005).
+"""Fine-tune E4 to DKT31 regions (E5, Dataset005_E5DKT) on the local Windows GPU (D-006).
 
     python run_e5_local.py prepare --root NNUNET_FOLDER
     python run_e5_local.py train --root NNUNET_FOLDER --e4-root E4_NNUNET_FOLDER --fold 0|1 --stage pilot|main [--resume]

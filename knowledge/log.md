@@ -1,15 +1,39 @@
 # Knowledge Update Log
 
+## 2026-12-16
+
+- **Merge from main (K1 branch)**: main had used D-005 (Workbench UI skills) and EXP-012 (Workbench atlas), so the DKT31 decision became [D-006](decisions/006-e4-dkt31-regions.md) and E5 became [EXP-013](experiments/e5-dkt31-finetune.md). `E5_Colab.ipynb` now stores the thresholds file per state, so accepting them does not stop the running experiment.
+- [EXP-012](experiments/workbench-atlas-ui.md) adds the a2009s geometric examples, reference distances and multi-atlas review persistence checks.
+- [EXP-012](experiments/workbench-atlas-ui.md) records the single-step transfer of manual study points into Anatomy review.
+- Added [aphasia and depression reading notes](references/anatomical-localization-studies.md) and template-only exercise results in [EXP-012](experiments/workbench-atlas-ui.md).
+- [EXP-012](experiments/workbench-atlas-ui.md) records linked slice markers, area and distance checks, v3 review restoration and native PDF capture.
+
+## 2026-12-15
+
+- [EXP-012](experiments/workbench-atlas-ui.md) documents the guided Anatomy review panel, atlas controls and technical PDF checks.
+- [EXP-012](experiments/workbench-atlas-ui.md) adds full-screen atlas loading and multi-entry anatomical review checks.
+- [EXP-012](experiments/workbench-atlas-ui.md) records the full-screen checkbox and rendering follow-up.
+- [EXP-012](experiments/workbench-atlas-ui.md) adds shared header and account controls, plus manual region confirmation and demo JSON checks.
+- Extended [EXP-012](experiments/workbench-atlas-ui.md) with native checks of camera direction, region focus and isolation, and slider preview behavior.
+- [EXP-012](experiments/workbench-atlas-ui.md) records the local MNI152 atlas example and checks of scrolling, camera controls, region selection and saved views. Hardware touchpad verification remains open.
+- Added [D-005](decisions/005-workbench-ui-skills.md) and a [team guide](../README.md#workbench-ui-skills-for-codex) for nine repository-scoped Workbench UI skills, including local catalog search and synthetic sign-in captures.
+- Built the [Apple Silicon trial](../packaging/macos/README.md) in a fresh Python 3.14 environment. Local checks passed for the read-only DMG, ad hoc signature, synthetic T1 and functional overlay, both atlases, VTK geometry and Qt startup. The manual workflow has not run on GitHub. No release was published.
+
 ## 2026-12-14
 
-- **DKT31 decision**: The team accepted E4's move to DKT31 with Mindboggle fine-tuning ([D-005](decisions/005-e4-dkt31-regions.md)); thresholds, single source in Workbench and model freeze stay open. The team note records the decision.
-- **E5 plan and tools**: Added `tools/brain_regions/dkt.py` (DK40 → DKT31, 7 tests), `tools/brain_regions/mindboggle_score.py` (scorer moved from scratch, `--merge-dk-only`) and `tools/e5_training/` (labels, Dataset005 builder, two-fold fine-tuning from E4, batch prediction; 12 tests). E4's fair DKT31 baseline on OASIS-TRT-20: region agreement 81.2% (80.1% as DK40), Dice 0.693, precentral 0.805, side 99.4%. Switch thresholds proposed in `e5_thresholds.json`, not accepted. [EXP-012](experiments/e5-dkt31-finetune.md).
+- **DKT31 decision**: The team accepted E4's move to DKT31 with Mindboggle fine-tuning ([D-006](decisions/006-e4-dkt31-regions.md)); thresholds, single source in Workbench and model freeze stay open. The team note records the decision.
+- **E5 plan and tools**: Added `tools/brain_regions/dkt.py` (DK40 → DKT31, 7 tests), `tools/brain_regions/mindboggle_score.py` (scorer moved from scratch, `--merge-dk-only`) and `tools/e5_training/` (labels, Dataset005 builder, two-fold fine-tuning from E4, batch prediction; 12 tests). E4's fair DKT31 baseline on OASIS-TRT-20: region agreement 81.2% (80.1% as DK40), Dice 0.693, precentral 0.805, side 99.4%. Switch thresholds proposed in `e5_thresholds.json`, not accepted. [EXP-013](experiments/e5-dkt31-finetune.md).
 - **E5 on Colab**: The user directed E5 training to Colab. Added `build_e5_package.py` (Dataset005 + split + manifest + E4 checkpoint, verified by hash and audit), `build_e5_notebook.py` (E4-style pinned environment, two folds, `-pretrained_weights`, threshold guard), `e5_data.py`, `e5_helpers.py` and 7 tests (19 E5 tests pass). Dataset005 built locally: 162 cases, fold 0 59/20, fold 1 126/36. Local fold-0 pilot (2026-12-15) loaded E4's weights and finished cleanly (tissues 0.86–0.95 pseudo Dice, regions ≈ 0 after five epochs, as expected for new heads). `handoff_e5.zip` (2.31 GB) and `E5_Colab.ipynb` built and verified.
+
+## 2026-12-09
+
+- **Functional map intake**: Added Technical Workbench inspection of processed 3D maps on the paired T1 grid. Synthetic display and geometry rejection checks passed. Hospital data and the first clinical use case are pending. [Workflow](../tools/mri_prototype/README.md#inspect-a-processed-functional-map).
 
 ## 2026-12-07
 
 - **Current state**: [current.md](current.md) now leads with E4: trained, Workbench Technical-only, anatomical test deferred, Mindboggle pilot next and model freeze undecided.
 - **Mindboggle pilot (E4)**: E4 on the 20 OASIS-TRT-20 subjects (external, manually edited DKT31 labels): mean region Dice 0.693 on 62 shared regions, cortex Dice 0.877, nearest-region agreement 80.1%, side 99.4%; precentral 0.80. charm on subjects 1–3 scored 0.695 against E4's 0.692 on the same subjects: E4 matches its teacher. Team note drafted proposing DKT31 and Mindboggle fine-tuning (undecided). [EXP-011](experiments/region-volume-labels.md).
+
 
 ## 2026-12-06
 
@@ -23,6 +47,20 @@
 
 - **Region volume labels (feasibility)**: Added `tools/brain_regions/volume_labels.py` on branch `feat/k1-region-labels`. It moves charm's DK40 surface regions to gray-matter voxels; four E2 training subjects took 5–7 s each and gave 68 compact regions. charm's left cortex is thinner than the right in all 18 local MultiAxial runs, likely from left-hemisphere stroke lesions. E2 inherits it: on ten MultiAxial validation subjects the left/right gray-matter ratio is 0.93 for E2, 0.94 for charm, 1.01 for E1 and 1.05 for the reference. [EXP-011](experiments/region-volume-labels.md).
 - **Tissue + region training labels**: Added `tools/nnunet_prep/prepare_regions.py`; version 2 labels for 32 local E2 train/validation subjects (E2 tissues, 34 DK40 regions without hemisphere, ignore = 40). Three ways to correct the MultiAxial deficit in labels failed to isolate lesions; it remains a limitation. The laptop's 27 subjects were recovered from the Drive backup `out.zip`; version 3 has 59 subjects. K2 then sent the other 24; version 4 covers all 83 E2 subjects (67 train, 16 validation). [EXP-011](experiments/region-volume-labels.md).
+
+## 2026-11-20
+
+- **Interrupted video export completed:** regenerated the existing Physician walkthrough, verified all 6,701 frames at 60 fps / 111.68 seconds, and saved version 6 of the same deliverable. Matching-source and exact view-restoration assertions passed; no new inference or application-source change. [Evidence](experiments/workbench-demo-video-20261120.md#resumed-interrupted-export-and-delivered-version-6).
+
+- **Build-to-completion flow added to demo**: At the user's request, replaced the saved-study detour after **Build 3D view** with time-compressed E2 progress and 3D opening in the new study. Progress and 2:27 duration are sourced from a prior completed run on the exact same MRI; no new inference was started. Saved version 5 with finalized Turkish progress captions is 111.68 seconds at 1440 x 960 / 60 fps; all 6,701 frames decoded and saved-view restoration passed. [Evidence and provenance](experiments/workbench-demo-video-20261120.md).
+
+- **Accepted video; mouse motion slowed**: User selected the 60 fps Physician flow and requested slower mouse movements. Preserved the scene sequence/captions, increased cursor travel from 0.35 to 0.55 s and drag duration by 15%. Saved version 3 is 112.03 seconds, 1440 x 960 / 60 fps; all 6,722 frames decoded and saved-view restoration passed. No application-source change or new inference/training. [Evidence](experiments/workbench-demo-video-20261120.md).
+
+- **Reference-matched 60 fps Physician walkthrough**: User supplied the accessible local concept-video path and requested both new/saved-study flows. Produced and saved version 2: 97.78 seconds, 1440 x 960 / 60 fps, real application UI, disposable registration/sign-in, new MRI, saved E2/MNI152 results, 3D/atlas controls and named-view save/resume. All 5,867 frames decoded; the restored view exactly matched saved state. New inference attempts stopped at output-directory preflight; the final video explicitly uses existing results and preserves the guard. No application-source change or new inference/training. [Evidence](experiments/workbench-demo-video-20261120.md).
+
+- **Demo revised to a click walkthrough**: User rejected the promotional format and asked for at most two minutes of application steps, 3D settings and colored Brain regions. Saved a 73.75-second 1080p replacement with instructional cursor/click rings, real widget actions, surface-setting comparisons, and DK40/a2009s coloring plus region picking and M1/DLPFC highlights on the existing MNI152 example. All 885 frames decoded. No application-source change or new inference/training. [Revision evidence](experiments/workbench-demo-video-20261120.md).
+
+- **Current-interface introduction video**: Produced and saved a 73-second 1080p/24 fps H.264 MP4 with Turkish captions and no audio. Actual Workbench widgets/VTK footage uses public Ernie and an existing E2 prediction, with unchanged input hashes and an isolated demonstration profile. All 1,752 encoded frames decoded successfully. No application-source change, new inference/training or E3 test. [Evidence](experiments/workbench-demo-video-20261120.md).
 
 ## 2026-11-19
 

@@ -1,0 +1,4 @@
+interface:
+  display_name: "VTK 3D Interface"
+  short_description: "Preserve 3D interaction, overlays and saved views"
+  default_prompt: "Use $vtk-3d-interface to check that changing opacity preserves the saved camera."

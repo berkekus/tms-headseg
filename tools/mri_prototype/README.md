@@ -55,7 +55,7 @@ SimNIBS must be installed separately to create a model. MRI and existing-model i
 2. In **AI segmentation → Model setup**, choose the model version, trained model folder, inference Python, and physician results folder. Select **Save for Physician workspace**. The account menu's **Physician model setup** shortcut opens the same section. **Test T1 MRI** and **Test results folder** are for optional technical test runs. Until the first save, Workbench can use a valid existing `outputs/workbench/settings.json` model configuration. Physician runs always use the T1 MRI opened in the study. For optional detailed head reconstruction, set the CHARM launcher in **Reference tools** before saving. Choose output folders outside Git.
 3. Signing in as **Technical Team** opens the original **Start here** page. Select **Physician** at sign-in, or use **Open Physician workspace** from the Technical Team account menu and sign in with physician credentials. Select **Open T1 MRI**, inspect the slices, then choose **Build 3D view**. **Create detailed head model** is a separate CHARM path. A matching T2 can be added there if available.
 4. Use **Tissues**, **Surface**, and **Brain regions** in the 3D inspector. **Reset camera** restores the default orientation and fits the visible geometry. The available controls depend on the result. Tissue detail and smoothing use segmentation labels. Atlas colors, region visibility, click-to-identify, and M1/DLPFC highlighting use compatible CHARM cortical surfaces and locally available atlas data. Eye surfaces are listed when present in the model.
-5. Select **Save view** to keep a named camera and display state. **Back to studies** is at the lower right of an open study and prompts about unsaved view changes. **Open saved study** reopens the linked result and the active saved view. If the source moved, **Locate original MRI** verifies the file before opening it. Keep the original NIfTI and result files in place for subsequent review.
+5. Select **Save view** to keep the camera, tissue settings, slices, overlays, active atlas, and confirmed reviews with their notes in one named view. **Back to studies** is at the lower right of an open study and prompts about unsaved view changes. **Open saved study** reopens the linked result and the active saved view. If the source moved, **Locate original MRI** verifies the file before opening it. Keep the original NIfTI and result files in place for subsequent review.
 
 Accounts, workstation settings, and saved-study records are local to the operating-system user profile. The Workbench checks roles and study ownership inside the application. Files accessible to the operating-system user remain accessible outside the application. Study records link to existing files and generated results on this workstation.
 
@@ -67,8 +67,7 @@ Segmentation results start with **1-voxel surface detail** and **0.50 surface sm
 
 The first screen offers three tasks: **Open an MRI**, **Open a saved result**, and
 **Create a segmentation**. A public Ernie example and model-folder import remain
-available below. MRI-only controls appear after an image loads. **More file
-actions** holds export, reports and additional import actions.
+available below. MRI-only controls appear after an image loads. **Open** groups MRI, model and result imports. **Export** lists head models and confirmed demo selections.
 
 Action buttons size to their labels rather than spanning the page. The Ernie
 example and model-folder actions share one compact row below the three task
@@ -95,8 +94,7 @@ visually subordinate to the main navigation. Numbered scan/job headings sit abov
 their form boxes with separate title and content spacing.
 
 The selected tab is filled teal. Expandable sections display **Show** or **Hide**,
-a directional icon and a highlighted header while open. **Import options** shows
-its current choice even while closed: **Standard** uses MRI file units;
+a directional icon and a highlighted header while open. **Open > Segmentation units** shows the selected policy. **Standard** uses MRI file units;
 **Assume mm** is the same explicit older-E1 assumption and appears in amber.
 Its menu marks the selected choice with a check. This presentation does not change
 units, model settings, processing or export behavior on its own.
@@ -109,7 +107,7 @@ estimates are withdrawn instead of counting down indefinitely. Batch estimates
 use the median of at least two completed cases in that batch and cover only
 queued cases, excluding the active case. All estimates may change.
 
-The app starts maximized within the available desktop, respecting display scaling
+Sign-in and the workspace start maximized within the available desktop, respecting display scaling
 and the taskbar. Inspection controls scroll on shorter displays; smaller windows
 can scroll the inspection page instead of clipping slice controls.
 The E1/E2 inference page also scrolls in shorter windows so model settings and
@@ -122,8 +120,9 @@ operation finishes. It does not estimate a completion percentage or certify imag
 quality. Empty slice views distinguish loading from a failed import and point to
 the persistent error banner for recovery.
 
-Notifications share a reserved-height area so loading, errors, success and
-dismissal do not move the tabs. **Open MRI** and **Open model folder** stay
+Technical notifications share a fixed area so messages do not move the tabs.
+In Physician 3D review, routine updates appear in the footer to leave room for the model.
+Setup requirements appear next to the unavailable controls. **Open > MRI** and **Open > Head model folder** stay
 above the scrollable inspection settings. Long errors keep their full text under
 **Details…**. Inference/batch validation failures and terminal states also appear
 in this area; a successful load/export confirms execution only, not anatomical
@@ -133,7 +132,7 @@ file needs no confirmation.
 
 **Batch mode:** **Reference tools** contains **Single MRI** and **CHARM batch**. The batch page runs the shared training-only assignment, shows per-case records and live logs, and can monitor an existing CLI run without owning or cancelling it. Read the [batch guide](BATCH.md) before starting a long job. `--batch` opens monitoring mode without launching CHARM.
 
-1. **Open MRI** or choose **Use Ernie example**. Ernie selection fills the public T1/T2 paths and subject ID and opens the MRI preview; it never starts CHARM reconstruction. `--ernie` performs the same preload on startup.
+1. **Open > MRI** or choose **Open > Ernie example**. Ernie selection fills the public T1/T2 paths and subject ID and opens the MRI preview; it never starts CHARM reconstruction. `--ernie` performs the same preload on startup.
 2. Scroll the three slice controls. Adjust window level/width or use **Auto contrast**. Source dimensions, spacing, and axis codes are displayed. The views use neurological convention: left is screen left in axial/coronal views. Sagittal anterior is screen right. Positions are RAS world millimeters, and image proportions account for voxel spacing.
 3. Optionally **Add tissue overlay** from a discrete NIfTI segmentation of the same subject. Standalone overlays identify numeric IDs. Adjust opacity or clear the overlay.
 4. In **CHARM processing**, review T1, optional T2, installed CHARM, a new subject ID, and an output folder outside Git. If the T1 path changes there, return to inspection and use **Load T1 selected in CHARM tab** before starting.
@@ -141,25 +140,43 @@ file needs no confirmation.
 
 ### Reopen a precreated model
 
-Choose **Open model folder…** in the inspection tab and select an `m2m_SUBJECT` directory. It must contain `T1.nii.gz` (or `T1.nii`), `final_tissues.nii.gz`, and the subject's `.msh` file. If no matching subject filename exists, there must be exactly one `.msh` file. `final_tissues_LUT.txt` and the HTML report are optional. Missing or ambiguous required assets produce an error and clear the previous model.
+Choose **Open > Head model folder** in the header and select an `m2m_SUBJECT` directory. It must contain `T1.nii.gz` (or `T1.nii`), `final_tissues.nii.gz`, and the subject's `.msh` file. If no matching subject filename exists, there must be exactly one `.msh` file. `final_tissues_LUT.txt` and the HTML report are optional. Missing or ambiguous required assets produce an error and clear the previous model.
 
 The same button opens a folder exported by [`tools/headmodel`](../headmodel/README.md), recognized by its `model.json`. Such a folder must pass `verify_model` first; a failed check refuses the model and clears the view. Its face-coverage status and warnings stay visible beside the 3D view. SimNIBS and project label numbers mean different tissues, so the viewer finds head and brain surfaces by role rather than by number.
 
-**Export head model…** turns the open SimNIBS folder, a T1 with loaded project labels, or an E1 prediction whose MRI and prediction headers state their units, into a new exported folder and opens it. An E1 import that relies on **Import options → Assume mm for older E1 files** is not exported, because the export reads both files under the coordinate contract; the status line says so. Name a new folder outside any Git checkout. SimNIBS labels use the mapping proposed in EXP-002, which is not accepted.
+**Export > Head model** turns the open SimNIBS folder, a T1 with loaded project labels, or an E1 prediction whose MRI and prediction headers state their units, into a new exported folder and opens it. An E1 import that relies on **Open > Segmentation units > Assume mm** is not exported, because the export reads both files under the coordinate contract; the status line says so. Name a new folder outside any Git checkout. SimNIBS labels use the mapping proposed in EXP-002, which is not accepted.
 
 MRI, segmentation, and tagged mesh surfaces are read in the background. The lookup table supplies tissue names and colors for both the slice overlays and 3D controls; absent names stay numeric. **Open model report** opens the selected folder's report without needing a processing job in this session.
 
-Select **3D view** to rotate with left drag, pan with Shift-drag, and zoom with the wheel. Each surface has visibility and opacity controls. The initial view shows gray matter with transparent scalp where those tags exist. **Brain**, **Head**, and **Reset camera** provide convenient views. The orientation cube labels R/L, A/P, and S/I.
+Select **3D view** to rotate with left drag, pan with Shift-drag, and zoom with the wheel. Each surface has visibility and opacity controls. The initial view shows gray matter with transparent scalp where those tags exist. **Brain** and **Head (skin)** are tissue presets. **Reset camera** above the canvas restores orientation and framing while keeping the visible layers. Check a tissue to enable its opacity control. Tap the track, drag its handle or use arrow keys to adjust the value. Scrolling over a sidebar setting moves the panel without editing slider, number or closed dropdown values. During a drag the preview uses simpler transparency. Release the handle to restore full rendering. **Hide panel** expands the canvas. The header offers **Dark mode** and **Full screen** (F11, Esc to exit) across workspaces and sign-in. In Physician, **Review** groups results, saved views and reports. The orientation cube labels R/L, A/P, and S/I.
 
 **Show MRI slice planes** places the three current MRI slices into the same physical coordinate system as the mesh. Slice positions and contrast follow the inspection tab's controls. Original mesh node coordinates are retained in subject-world millimeters; the MRI affine places the image planes. No additional mesh transform, smoothing, decimation, or registration is applied. Visual checks remain necessary; bounding-box overlap alone does not establish anatomical alignment.
 
-**Brain regions** (3D view sidebar) colors the cortex of a charm or hybrid model folder with an atlas. The folder needs `surfaces/{lh,rh}.pial.gii` and `sphere.reg.gii`. DK40 and a2009s ship with the tool, so SimNIBS need not be installed; HCP-MMP1 appears only when SimNIBS 4 is installed.
-- **Atlas:** choose DK40, a2009s or HCP-MMP1. Off removes the layer.
-- **Highlight TMS targets:** paints motor cortex red and the middle frontal regions around DLPFC orange (approximate) on a gray cortex.
-- **Region list:** hides or shows single regions.
-- **Click:** a click without dragging marks the point with a white dot and names its region. The name appears in the 3D view's top-left corner, in the Brain regions box and in the status line. Dragging still rotates the view.
+### Study guide
 
-While regions show, the gray matter surface is hidden because the pial layer would overlap it; Off restores it. AI segmentations and exported models have no charm surfaces yet, so the box stays disabled for them with an explanation. See [`tools/brain_regions`](../brain_regions/README.md).
+Open the MNI152 example in **3D view > Study guide**. Choose **DK40** or **a2009s**, then **Aphasia** or **Depression**. If the atlas is off, choosing an example loads DK40. The guide highlights the corresponding parcel. The a2009s depression example covers a broader middle frontal region, so the two atlases have different geometric references. Other models remain in reading mode. Use **How was this region chosen?** for sources.
+
+Click inside the bright region. The white dot is a manual preview. **Compare with example** optionally projects a gold ring over the in-label vertex nearest its mean. **Add to Anatomy review** adds only the manual point to the in-memory review and opens it immediately. The example label and straight-line distance to the geometric reference are included in JSON and PDF even if you skip the comparison. Choose **Show MRI** to check the point, add a note and press **Save point**. The reference is a geometric example without clinical validation. For unrestricted measurements start with **Anatomy review** directly. See the [Turkish worksheet](../../docs/Anatomik_Hedef_Arastirma_Rehberi.md).
+
+### Anatomy review
+
+1. Use **Open > Head model folder** with a compatible model, such as the MNI152 example below. In **3D view**, select **Anatomy review**. In **Brain regions**, choose a cortical atlas. **Off** restores the tissue view. DK40 provides broader regions and a2009s offers finer subdivisions.
+2. Click the cortex and press **Add point** for a surface position. Select a name and press **Add region** for its vertex mean, which can lie outside the surface. Green checks control visibility. **Show MRI** opens three linked slices. Gold rings mark the nearest display voxel. Moving away from that slice hides the ring. Positions outside the display grid have no slice marker.
+3. Add another entry to show the straight distance to the previous one. Switch projected lines on or off under **Review tools**. Lines can appear over occluding tissue. They do not trace the surface. A selected surface marker is gold and other surface markers are cyan.
+4. Estimated surface area uses the current mesh. Each triangle contributes one third of its area to each corner. The comparison uses the opposite hemisphere only for a unique matching atlas name. Values can vary with mesh resolution, surface smoothing and label boundaries. E4 outputs are unvalidated estimates.
+5. Select an entry to edit its note. Avoid identifying information. **Review tools** provides undo and redo for the last 30 changes, and can clear all entries. **Remove** deletes the selected entry. The review holds up to 1,000 entries.
+6. Switching atlases keeps separate entries for each map in the current model. In Physician, **Save point** saves the point and its note together with the whole view. **Save view** also includes confirmed entries across atlases, even when the atlas is off. Name the view on first save. Reopen it via **Open saved study** or the same head model folder. In Technical Team, **Save point** writes the selected entry to JSON. Use **Export > Anatomy review (JSON)** for all entries of the current atlas before changing model or surface detail. Use **Review tools > Open saved review** on the same model and atlas. The v3 file checks surface geometry, labels, source image grid, units and atlas, and recalculates measurements. This verifies compatibility, not patient identity. Earlier exports lack the model fingerprint and cannot be reopened here. A successful import replaces the current entries and can be undone.
+7. **Export > Anatomy report (PDF)** lists model RAS coordinates, area estimates, distance to the preceding entry (**Previous**), distance to the geometric example for guided points (**Reference**), source, method, UTC time and notes. A dash indicates no comparison. Short tables include three projections. Export with Anatomy review visible in 3D to include the current rendered view. Files can contain sensitive notes, geometry and images. This is an anatomical demonstration without functional inference or clinical targeting.
+
+### Explore an atlas
+
+From Physician, choose **Open existing head model…** and select the complete model folder. In Technical Team, choose **Open > Head model folder**. Opening only the T1 image does not load its surfaces.
+
+1. Choose **3D view → Tissues → Brain** for an unobstructed view.
+2. In **Brain regions**, select **DK40** (34 regions per side) or **a2009s** (74 per side). These atlases ship with the app. A compatible SimNIBS installation can also supply HCP-MMP1. A surface-based model needs registered sphere and pial files for both hemispheres. E4 provides a separate, predicted DK40 preview.
+3. Filter the list with **Both**, **Left** or **Right**. Search by side, label or group, for example `left M1`. Hover over a name for the original atlas label. Select the name to highlight a region. Clicking the cortex also marks the point and locates the row. Dragging rotates the model. The temporary highlight is excluded from saved views.
+4. **Center region** centers the selected region while preserving viewing direction. **Dim other regions** is temporary. **Show only this** hides the other atlas regions on both sides. Choose **Show all regions** to display the entire atlas again. Use the checkboxes for visibility. **Show all regions** and **Hide all regions** apply to the whole atlas even during search. **Highlight M1 and approximate DLPFC** colors the corresponding groups red and orange. These are display aids without clinical target validation.
+5. The atlas replaces the overlapping brain layer. **Off** removes the atlas and restores that layer if it was previously visible. See the [region mapping guide](../brain_regions/README.md).
 
 To preload an existing model without starting CHARM:
 
@@ -172,15 +189,25 @@ Loading and resampling run in a background thread. Import controls are disabled 
 ### Open a saved E1 or E2 segmentation
 
 1. Start the Workbench using the command above. If its environment predates this extension, install the updated requirements first; E1 surfaces need `scikit-image==0.26.0`.
-2. Click **Open saved result…** in the header. Choose the source T1 MRI, then its matching saved prediction (`.nii` or `.nii.gz`). Select the corresponding subject's prediction from `fold_0/validation/`, or an output from a completed inference run. This action reads a prediction; it does not run the neural network.
-3. Original E1 handoff MRIs have unknown header units. For those originals only, explicitly enable **Import options → Assume mm for older E1 files** before importing if using the handoff's millimetre assumption. It is off by default, applies only to this E1 import, and never rewrites headers. The metadata and 3D view state that units are assumed and physical scale is unverified. Later team-prepared copies with explicit units need no opt-in. Ordinary MRI and SimNIBS imports remain strict.
-4. Inspect the three slice overlays, then select **3D view**. Rotate, zoom, change tissue visibility/opacity, choose **Brain** or **Head**, and optionally show the linked MRI slice planes.
+2. Click **Open > Saved segmentation** in the header. Choose the source T1 MRI, then its matching saved prediction (`.nii` or `.nii.gz`). Select the corresponding subject's prediction from `fold_0/validation/`, or an output from a completed inference run. This action reads a prediction; it does not run the neural network.
+3. Original E1 handoff MRIs have unknown header units. For those originals only, explicitly enable **Open > Segmentation units > Assume mm** before importing if using the handoff's millimetre assumption. It is off by default, applies only to this E1 import, and never rewrites headers. The metadata and 3D view state that units are assumed and physical scale is unverified. Later team-prepared copies with explicit units need no opt-in. Ordinary MRI and SimNIBS imports remain strict.
+4. Inspect the three slice overlays, then select **3D view**. Rotate, zoom, change tissue visibility/opacity, choose **Brain** or **Head (skin)**, and optionally show the linked MRI slice planes.
 
 E1 IDs are **1 skin / 2 skull / 3 CSF / 4 gray matter / 5 white matter**. These differ from SimNIBS IDs; names, colors and presets switch with the imported source. The prediction must contain nonempty integer IDs 0–5 and match the original MRI's shape and affine after unit normalization. Different grids are rejected, not registered. Matching metadata does not prove subject identity or anatomical accuracy.
 
 The shared marching-cubes extractor uses the prediction's original affine for surface placement and bounded, approximate geometry (at most 360,000 triangles). The summary states the display sampling step. Source labels and scores are unchanged. These surfaces need no `.msh` conversion and are **not** a simulation-ready tetrahedral FEM mesh. Loading a new input that fails clears the previous scene; canceling a file picker leaves it unchanged.
 
 The header import action displays a completed prediction. To generate a new one, open **AI segmentation**: select the inference Python, trusted model folder, MRI and output parent, then click **Create E1 segmentation**. Successful new output opens automatically in 2D/3D. See the [desktop inference guide](INFERENCE.md) for setup, cancellation, provenance and checks. The existing K3 import/export workflow is preserved; training and model weights remain outside the desktop environment in the [E1 handoff](../e1_training/HANDOFF.md).
+
+### Inspect a processed functional map
+
+1. In **Technical Team → Inspect MRI**, open the reference T1 NIfTI.
+2. Click **Add functional map…** and select a processed 3D NIfTI already aligned and exported on that T1's source voxel grid. Use images from the same subject and check the overlay in all three planes.
+3. Orange shows positive values and blue shows negative values. **Min. magnitude** filters by absolute value as a percentage of the map's displayed peak. **Functional map opacity** controls visibility. If tissue labels are already displayed, their opacity can be adjusted independently.
+
+The import requires explicit spatial units and a coded spatial transform. It checks the source dimensions and compares world coordinates at all eight grid corners within 0.01 mm. These checks establish grid compatibility. Confirm subject identity and anatomical alignment separately. The T1 and map files are read only. The map is removed when another MRI is opened.
+
+This workflow displays a supplied activation or connectivity map. Upstream processing, registration, and functional target validation are separate steps. For initial data intake, request the matching T1, the processed 3D map, and a description of its task or connectivity seed, value scale, and registration.
 
 ## Geometry and validation
 

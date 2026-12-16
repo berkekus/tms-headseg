@@ -1,12 +1,12 @@
 ---
 type: Decision
-title: 'D-005: E4 Regions Move to DKT31 with Mindboggle Fine-Tuning'
+title: 'D-006: E4 Regions Move to DKT31 with Mindboggle Fine-Tuning'
 description: The team accepted moving E4's cortical region map from DK40 (34 regions) to DKT31 (31 regions) and fine-tuning on Mindboggle-101's manually edited labels; thresholds, single source and model freeze remain open.
 status: draft
 generated:
   by: claude/opus-5.5
   at: '2026-12-14T12:00:00+03:00'
-decision_id: D-005
+decision_id: D-006
 decision_state: accepted
 sources:
 - id: exp011
@@ -20,9 +20,11 @@ sources:
   title: Team note "E4 bölge haritası: DK mı DKT mi? (takım kararı)", 2026-12-07
 ---
 
-# D-005: E4 Regions Move to DKT31 with Mindboggle Fine-Tuning
+# D-006: E4 Regions Move to DKT31 with Mindboggle Fine-Tuning
 
 Decision state: **accepted** on 2026-12-14. Evidence: K1 reported in chat that the team answered "yes" to the DKT switch proposed in the team note. No written team record is linked here.
+
+Numbering: drafted as D-005 on `feat/k1-region-labels`; renumbered D-006 on 2026-12-16 when main had already used D-005 for the Workbench UI skills. The docstrings of `tools/e5_training/trainers_e5.py` and `e5_data.py` still say D-005: the Colab E5 run records the hashes of these embedded files, so they stay byte-identical until that experiment ends.
 
 ## Question
 

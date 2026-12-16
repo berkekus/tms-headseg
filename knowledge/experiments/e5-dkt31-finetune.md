@@ -1,17 +1,17 @@
 ---
 type: Experiment
-title: 'EXP-012: E5, E4 Fine-Tuned to DKT31 on Mindboggle Manual Labels'
+title: 'EXP-013: E5, E4 Fine-Tuned to DKT31 on Mindboggle Manual Labels'
 description: Plan, fixed baseline and proposed switch thresholds for fine-tuning E4 to DKT31 regions on Mindboggle-101; no training has run yet.
 status: draft
 generated:
   by: claude/opus-5.5
   at: '2026-12-14T23:00:00+03:00'
-experiment_id: EXP-012
+experiment_id: EXP-013
 experiment_state: planned
 sources:
 - id: decision
-  resource: ../decisions/005-e4-dkt31-regions.md
-  title: D-005, E4 regions move to DKT31
+  resource: ../decisions/006-e4-dkt31-regions.md
+  title: D-006, E4 regions move to DKT31
 - id: tools
   resource: ../../tools/e5_training/README.md
   title: tools/e5_training
@@ -20,9 +20,9 @@ sources:
   title: EXP-011, E4 and its Mindboggle pilot
 ---
 
-# EXP-012: E5, E4 Fine-Tuned to DKT31 on Mindboggle Manual Labels
+# EXP-013: E5, E4 Fine-Tuned to DKT31 on Mindboggle Manual Labels
 
-Experiment state: **planned** (2026-12-14, K1 desktop, branch `feat/k1-region-labels`). Implements [D-005](../decisions/005-e4-dkt31-regions.md). No E5 training has run.
+Experiment state: **planned** (2026-12-14, K1 desktop, branch `feat/k1-region-labels`). Implements [D-006](../decisions/006-e4-dkt31-regions.md). No E5 training has run.
 
 ## Question
 

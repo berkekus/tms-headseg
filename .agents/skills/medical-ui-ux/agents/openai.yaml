@@ -1,0 +1,4 @@
+interface:
+  display_name: "Medical UI/UX"
+  short_description: "Design study workflows for both Workbench roles"
+  default_prompt: "Use $medical-ui-ux to simplify the Physician path from opening a T1 to saving a view."

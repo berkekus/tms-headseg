@@ -3,7 +3,7 @@
 Same pinned environment as E2-E4 (Python 3.11, nnU-Net 2.8.1, torch 2.6.0+cu124, the E1 lock file). The reviewed
 helper sources are embedded in the notebook; nothing from the archive is executed. Needs e5_contract.json from
 build_e5_package.py. Rebuild after e5_thresholds.json changes: the 100-epoch run starts only when its state is
-"accepted" (thresholds set before training, D-005).
+"accepted" (thresholds set before training, D-006).
 
     python tools/e5_training/build_e5_notebook.py
 """
@@ -29,7 +29,7 @@ EMBEDDED_FILES = {
 INTRO = """
 # E5 · Dataset005_E5DKT / Colab fine-tuning
 
-D-005: the team chose the DKT31 atlas. E5 starts from E4's final weights and learns the tissues **and** the 31 DKT31
+D-006: the team chose the DKT31 atlas. E5 starts from E4's final weights and learns the tissues **and** the 31 DKT31
 cortical regions (E4's output heads are re-initialized because the class count changes).
 
 Data: `handoff_e5.zip` — {cases} cases, all stored in RAS, plus E4's `checkpoint_final.pth`.
@@ -228,12 +228,14 @@ contract = {"experiment": "E5", "dataset": DATASET, "initialization": CONTRACT["
     "augmentation_workers": AUGMENTATION_WORKERS, "torch_compile": False, "test_accessed": False}
 record_run(RESULTS / "experiment_contract.json", contract)
 for path in (plan_path, PREPROCESSED / DATASET / "dataset_fingerprint.json", TRAIN_DATASET / "dataset.json", layout["splits"],
-             layout["splits"].parent / "e5_manifest.csv", *[TOOLS / n for n in EMBEDDED]):
+             layout["splits"].parent / "e5_manifest.csv", *[TOOLS / n for n in EMBEDDED if n != "e5_thresholds.json"]):
     target = RESULTS / path.name
     if target.exists():
         require(sha256(target) == sha256(path), f"Saved evidence changed: {path.name}; use a new experiment ID.")
     else:
         shutil.copyfile(path, target)
+# The thresholds change state (proposed -> accepted) during one experiment; keep one copy per state.
+shutil.copyfile(TOOLS / "e5_thresholds.json", RESULTS / f"e5_thresholds_{THRESHOLDS['state']}.json")
 '''
 
 TRAIN_STAGE = '''
