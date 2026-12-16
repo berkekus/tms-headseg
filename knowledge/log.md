@@ -2,6 +2,10 @@
 
 ## 2026-12-16
 
+- Added the [extended Turkish introduction](experiments/workbench-demo-video-20261120.md) with both workspaces, neural speech and chapter checks.
+
+- Recorded the [narrated MNI152 walkthrough](experiments/workbench-demo-video-20261120.md) and its audio and video checks.
+
 - [EXP-012](experiments/workbench-atlas-ui.md) adds the a2009s geometric examples, reference distances and multi-atlas review persistence checks.
 - [EXP-012](experiments/workbench-atlas-ui.md) records the single-step transfer of manual study points into Anatomy review.
 - Added [aphasia and depression reading notes](references/anatomical-localization-studies.md) and template-only exercise results in [EXP-012](experiments/workbench-atlas-ui.md).

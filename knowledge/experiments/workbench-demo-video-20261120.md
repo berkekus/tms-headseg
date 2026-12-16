@@ -8,6 +8,18 @@ experiment_state: completed_demo_export
 
 # Current Workbench Interface Demo Video
 
+## Extended Turkish introduction, 2026-12-16
+
+The new local cut `outputs/demo-voice-tr/MRI_Workbench_Tanitim_TR.mp4` combines the current MNI152 capture below with new sign-up, sign-in, MR, tissue, surface, atlas, study reopening and Technical Team captures. It uses the existing Ernie E2 prediction and a separate MNI152 atlas model. No new inference, CHARM reconstruction or model training ran. Both entries matched after reopening the named view. The recording is edited, with automated input, chapter captions and an overlaid cursor.
+
+Microsoft Emel Neural synthesized the Turkish script. Only narration text was submitted for speech synthesis. The local edit shortened extended pauses and normalized volume. FFmpeg decoded all 6,090 frames with Turkish AAC audio at 48 kHz. The file has 14 chapters, 1920 × 1080 at 24 fps and a duration of 253.80 seconds. The separate subtitle file is `Tam_TR.srt`. Listening checks sampled the introduction and the MR section. User assessment of voice quality is pending.
+
+## New narrated atlas walkthrough, 2026-12-16
+
+A separate local cut in `outputs/demo-voice-tr/MRI_Workbench_TR.mp4` uses fresh application window captures, a temporary Physician account and the MNI152 example. It shows DK40 and a2009s, the aphasia exercise, two manual points, linked MRI slices, note and view saving and the resulting PDF. Reopening the study reproduced both entries. No new segmentation or clinical validation was performed.
+
+The edit combines captured states and a rotation sequence with a pointer overlay, a magnified comparison and Turkish narration from the local Microsoft Tolga voice. File and naming dialogs were automated. FFmpeg decoded 2,899 frames at 1920 × 1080 and 24 fps, with 48 kHz AAC audio over 120.80 seconds. The subtitle transcript is available separately as `Anlatim.srt`. The November recording was left intact.
+
 ## Resumed interrupted export and delivered version 6
 
 The user requested immediate continuation of the interrupted video production. The local MP4 was only 9,885,184 bytes and no capture process remained; the prior version-5 record below describes the earlier durable artifact. Re-ran the existing `physician_slow_mouse.py` without changing application source or the established sequence. Registration, matching MRI/result identity and exact saved-view restoration assertions passed. The completed export is **111.6833333 s, 1440 x 960, 60 fps**, **35,175,787 bytes**, SHA-256 `55cf66e2cf29d4f481033b5f801af565d7b7d271b74dbcf49ab454348ca1e3fe`. `verify_physician_final.py` decoded all **6,701 frames**, last timestamp 111.6666666 s. A decoded progress frame was visually inspected. The same persistent item was successfully replaced as **version 6**. Primary captions are Turkish; two brief progress detail captions remain English. The prior same-MRI E2 replay provenance and absence of new inference remain unchanged. User acceptance is not yet recorded.
