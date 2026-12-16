@@ -13,4 +13,5 @@
 - [Data and Baseline Inventory](datasets.md) — Dataset roles for Module A, Drive archive state, licenses, face coverage, and leakage risks.
 - [Shared Drive Data Archive](team-drive.md) — Drive layout, verification scope, unpacking procedure, and datasets still to add.
 - [Module A Literature Map](module-a-literature.md) — Literature candidates per phase and claims that still need full-text checks.
+- [Structural MRI localization studies](anatomical-localization-studies.md) - Aphasia and depression examples.
 - [Source Catalog](source-catalog.md) — Fingerprints and provenance for the project PDFs and supporting evidence.

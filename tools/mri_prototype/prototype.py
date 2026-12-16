@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "charm_gui"))
 from app import Window as LauncherWindow
 
-from viewer import SlicePanel, label_color
+from viewer import SlicePanel, label_color, display_voxel
 from volume import load_functional_map, load_labels, load_volume
 from model import load_e1_model, load_model, load_predicted_regions
 from mesh_viewer import MeshView, configure_surface_format
@@ -440,6 +440,10 @@ class Window(LauncherWindow):
         self.demo_export = self.export_menu.addAction("Anatomy review (JSON)...", self.export_demo)
         self.demo_pdf = self.export_menu.addAction("Anatomy report (PDF)...", lambda: self.export_demo(pdf=True))
         self.mesh_view.demo_changed.connect(self.update_demo_export)
+        self.mesh_view.open_review.connect(self.import_review)
+        self.mesh_view.save_point_requested.connect(self.save_point)
+        self.mesh_view.locate_requested.connect(self.locate_review)
+        self.mesh_view.mri_button.clicked.connect(self.show_review_slices)
         self.mesh_view.detail_requested.connect(self.change_surface_detail)
         self.mesh_view.regions_requested.connect(self.change_regions)
         self.tabs.addTab(self.mesh_view, "3D view")
@@ -759,7 +763,7 @@ class Window(LauncherWindow):
             view.sync_atlas()
             return
         if not atlas or model is None:
-            view.set_regions(None)
+            view.switch_regions(None)
             self.feedback.setText("Atlas off. Use Tissues to change the visible layers.")
             self.notifications.setCurrentWidget(self.ready_banner)
             return
@@ -775,11 +779,13 @@ class Window(LauncherWindow):
             return prepare_atlas(regions)
 
         def loaded(prepared):
-            view.set_regions(*prepared)
+            view.switch_regions(*prepared)
+            view.guide.atlas_loaded()
             source = "E4 prediction" if predicted else atlas
             self.feedback.setText(f"{source} · {len(view.region_items)} regions. Select a name or click the brain.")
 
         def failed(_):
+            view.guide.loading = False
             view.sync_atlas()
             view.region_hint.setText("Could not load this atlas. Choose another or try again.")
 
@@ -826,6 +832,34 @@ class Window(LauncherWindow):
         else:
             self.feedback.setText(" ".join(("Model ready. Check that the surfaces match the MRI.", *model.notes)))
 
+    def locate_review(self, position):
+        voxel = display_voxel(self.volume, position)
+        button = self.mesh_view.mri_button
+        button.setEnabled(voxel is not None)
+        button.setText("Show MRI" if voxel is not None else "Outside MRI")
+        for panel in self.panels:
+            panel.locate(voxel)
+
+    def show_review_slices(self):
+        self.locate_review(self.mesh_view.active_position)
+        if self.mesh_view.mri_button.isEnabled():
+            self.tabs.setCurrentIndex(0)
+
+    def import_review(self):
+        from review_geometry import read_entries
+        if self.busy or self.mesh_view.regions is None:
+            return
+        path, _ = QFileDialog.getOpenFileName(self, "Open anatomy review", "", "JSON (*.json)")
+        if not path:
+            return
+        try:
+            entries = read_entries(path, self.mesh_view)
+        except (OSError, ValueError, RecursionError) as error:
+            self.show_notice("error", "Review could not be opened", str(error))
+            return
+        self.mesh_view.import_entries(entries)
+        self.show_notice("success", "Review opened", f"{len(entries)} entries. Review tools > Undo restores your previous entries.")
+
     def update_demo_export(self):
         self.demo_export.setEnabled(self.mesh_view.demo_selection is not None and not self.busy)
         self.demo_pdf.setEnabled(self.demo_export.isEnabled())
@@ -833,21 +867,39 @@ class Window(LauncherWindow):
         self.export_files.setToolTip("Export a head model or confirmed demo selection." if self.export_files.isEnabled()
                                      else "Build an exportable model or add an anatomy review entry first.")
 
-    def export_demo(self, pdf=False):
+    def save_point(self):
+        view = self.mesh_view
+        if self.busy or view.demo_selection is None:
+            return
+        if self.physician is not None:
+            saved = self.physician.save_view()
+        else:
+            saved = self.export_demo(single=True)
+        if saved:
+            view.end_note_edit()
+            view.save_point_button.setText("Point saved")
+
+    def export_demo(self, pdf=False, *, single=False):
         from region_review import write_review
         if self.busy or not self.mesh_view.demo_entries:
             return
         suffix = "pdf" if pdf else "json"
-        path, _ = QFileDialog.getSaveFileName(self, "Save anatomy review", f"anatomy-review.{suffix}",
+        title, filename = ("Save point", "anatomy-point") if single else ("Save anatomy review", "anatomy-review")
+        path, _ = QFileDialog.getSaveFileName(self, title, f"{filename}.{suffix}",
                                                f"{suffix.upper()} (*.{suffix})")
         if not path:
             return
         try:
-            write_review(path, self.mesh_view.demo_entries, pdf)
+            canvas = self.mesh_view.canvas
+            snapshot = (canvas.grabFramebuffer() if pdf and canvas is not None and canvas.isVisible()
+                        and self.mesh_view.demo_toggle.isChecked() else None)
+            entries = [self.mesh_view.demo_selection] if single else self.mesh_view.demo_entries
+            write_review(path, entries, pdf, snapshot)
         except (OSError, ValueError) as error:
             self.show_notice("error", "Review could not be saved", str(error))
         else:
-            self.show_notice("success", "Review saved", Path(path).name)
+            self.show_notice("success", "Point saved" if single else "Review saved", Path(path).name)
+            return True
 
     def choose_export(self):
         path, _ = QFileDialog.getSaveFileName(self, "Name a new folder for the exported model", str(Path.home() / "head_model"))

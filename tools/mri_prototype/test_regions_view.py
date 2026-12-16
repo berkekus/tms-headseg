@@ -210,8 +210,193 @@ class RegionViewTest(unittest.TestCase):
         view.remove_demo.click()
         self.assertEqual(len(view.demo_entries), 1)
         self.assertEqual(view.demo_note.text(), "")
-        view.clear_demo.click()
+        view.clear_action.trigger()
         self.assertFalse(view.demo_entries)
+
+    def test_review_areas_history_and_model_check(self):
+        import json
+        from review_geometry import read_entries
+        from region_review import write_review
+        v = self.view
+        v.set_regions(fake_regions())
+        v.demo_toggle.click()
+        v.region_list.setCurrentItem(v.region_items["lh", 1])
+        v.confirm_demo.click()
+        # One 50 mm2 triangle with two precentral corners and one with one.
+        entry = v.demo_entries[0]
+        self.assertAlmostEqual(entry["area_mm2"], 50.)
+        self.assertAlmostEqual(entry["opposite_mm2"], 50.)
+        v.edit_note("test")
+        v.undo_action.trigger()
+        self.assertEqual(v.demo_entries[0]["note"], "")
+        v.redo_action.trigger()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "review.json"
+            write_review(path, v.demo_entries)
+            self.assertEqual(read_entries(path, v), v.demo_entries)
+            data = json.loads(path.read_text())
+            data["entries"][0]["ras_mm"][0] += 8
+            path.write_text(json.dumps(data))
+            with self.assertRaisesRegex(ValueError, "mean"):
+                read_entries(path, v)
+            data["model_key"] = "other"
+            path.write_text(json.dumps(data))
+            with self.assertRaisesRegex(ValueError, "original model"):
+                read_entries(path, v)
+        v.set_regions(None)
+        self.assertFalse(v.undo_stack)
+        self.assertFalse(v.demo_entries)
+
+    def test_ras_to_slice_markers(self):
+        from viewer import display_voxel, slice_marker
+        affine = np.diag([2., 3., 4., 1.])
+        affine[:3, 3] = [-8, -12, -16]
+        vol = SimpleNamespace(data=np.zeros((8, 10, 12)), image=SimpleNamespace(affine=affine))
+        point = display_voxel(vol, [-4, -3, 4])
+        np.testing.assert_array_equal(point, [2, 3, 5])
+        for axis, expected in enumerate(((3.5/10, 6.5/12), (2.5/8, 6.5/12), (2.5/8, 6.5/10))):
+            np.testing.assert_allclose(slice_marker(vol.data.shape, point, axis), expected)
+        self.assertIsNone(display_voxel(vol, [100, 0, 0]))
+
+    def test_studies_require_matching_template_and_preserve_review(self):
+        v = self.view
+        regions = fake_regions()
+        v.set_regions(regions)
+        v.demo_toggle.click()
+        v.region_list.setCurrentItem(v.region_items["lh", 1])
+        v.confirm_demo.click()
+        entries = list(v.demo_entries)
+        v.inspector.setCurrentIndex(3)
+        self.assertFalse(v.guide.start.isEnabled())
+        self.assertFalse(v.demo_toggle.isChecked())
+        self.assertIn("Reading mode", v.guide.hint.text())
+        v.guide.buttons[1].click()
+        self.assertIn("Left rostral", v.guide.anatomy.text())
+        self.assertEqual(entries, v.demo_entries)
+        v.set_regions(None)
+        self.assertIsNone(v.guide.key)
+
+    def test_guided_mark_requires_in_region_click_and_one_explicit_add(self):
+        v = self.view
+        from study_guide import DEMO_KEYS
+        regions = fake_regions()
+        regions.hemispheres[1].names[1] = "parstriangularis"
+        v.set_regions(regions)
+        v.review_key = DEMO_KEYS["DK40"]
+        v.inspector.setCurrentIndex(3)
+        v.guide.transfer_mark()
+        self.assertFalse(v.demo_toggle.isChecked())
+        v.guide.key = ("rh", 1)
+        v.guide.point = np.array([40., 0., 0.])
+        outside = np.array([-40., 1., 0.])
+        v.show_pick(outside, "Left precentral", ("lh", 1))
+        v.guide.compare(outside, "Left precentral")
+        self.assertFalse(v.guide.transfer.isEnabled())
+        v.guide.transfer_mark()
+        self.assertFalse(v.demo_entries)
+        manual = np.array([40., 1., 0.])
+        v.show_pick(manual, "Right precentral", ("rh", 1))
+        v.guide.compare(manual, "Right precentral")
+        v.guide.transfer.click()
+        self.assertTrue(v.demo_toggle.isChecked())
+        self.assertEqual(len(v.demo_entries), 1)
+        self.assertEqual(v.demo_entries[0]["study_example"], "Aphasia")
+        self.assertEqual(v.demo_entries[0]["reference_distance_mm"], 1.0)
+        self.assertTrue(v.confirm_demo.isHidden())
+        v.guide.transfer_mark()
+        self.assertEqual(len(v.demo_entries), 1)
+        np.testing.assert_equal(v.demo_entries[0]["ras_mm"], manual)
+
+    def test_a2009s_reference_is_recomputed_and_checked_on_restore(self):
+        from study_guide import DEMO_KEYS, STUDIES, example_vertex
+        from review_geometry import validated_entries
+        v = self.view
+        regions = fake_regions()
+        detailed = rg.CortexRegions("a2009s", regions.hemispheres)
+        for h in detailed.hemispheres:
+            h.names = ["unknown", "G_front_inf-Triangul", "G_front_middle"]
+        v.set_regions(detailed)
+        v.review_key = DEMO_KEYS["a2009s"]
+        self.assertEqual(example_vertex(detailed, STUDIES[1])[0], ("lh", 2))
+        v.demo_toggle.click()
+        v.show_pick([40., 1., 0.], "Right pars triangularis", ("rh", 1))
+        v.confirm_region(study_example="Aphasia")
+        record = v.review_states()["a2009s"]["record"]
+        row = record["entries"][0]
+        row["reference_distance_mm"] = 999
+        row["reference_ras_mm"] = [0, 0, 0]
+        self.assertEqual(validated_entries(record, v), v.demo_entries)
+        row["study_example"] = "Depression"
+        with self.assertRaisesRegex(ValueError, "study example"):
+            validated_entries(record, v)
+
+    def test_technical_save_point_writes_selected_entry_and_note_only(self):
+        from prototype import Window
+        from review_geometry import read_entries
+        window = Window()
+        self.addCleanup(window.close)
+        v = window.mesh_view
+        v.regions_supported = True
+        v.set_regions(fake_regions())
+        v.demo_toggle.click()
+        for side in ("lh", "rh"):
+            v.show_pick(None, side, (side, 1))
+            v.confirm_demo.click()
+        v.saved_points.setCurrentIndex(0)
+        QTest.keyClicks(v.demo_note, "Keep this note")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "point.json"
+            with mock.patch("prototype.QFileDialog.getSaveFileName", return_value=("", "")):
+                v.save_point_button.click()
+            self.assertEqual(v.save_point_button.text(), "Save point")
+            with mock.patch("prototype.QFileDialog.getSaveFileName", return_value=(str(path), "")):
+                v.save_point_button.click()
+            self.assertEqual(v.save_point_button.text(), "Point saved")
+            self.assertEqual(len(v.demo_entries), 2)
+            self.assertEqual(read_entries(path, v), [v.demo_entries[0]])
+            self.assertEqual(v.demo_entries[0]["note"], "Keep this note")
+
+    def test_reviews_are_independent_per_atlas_and_snapshot_edits(self):
+        v = self.view
+        dk = fake_regions()
+        detailed = rg.CortexRegions("a2009s", fake_regions().hemispheres)
+        v.set_regions(dk)
+        v.demo_toggle.click()
+        v.region_list.setCurrentItem(v.region_items["lh", 1])
+        v.confirm_demo.click()
+        v.edit_note("first")
+        saved = v.review_states()
+        v.edit_note("updated")
+        self.assertEqual(saved["DK40"]["record"]["entries"][0]["note"], "first")
+        v.switch_regions(None)
+        v.switch_regions(detailed)
+        self.assertFalse(v.demo_entries)
+        v.region_list.setCurrentItem(v.region_items["rh", 2])
+        v.confirm_demo.click()
+        v.edit_note("second")
+        states = v.review_states()
+        v.reset_regions()
+        self.assertFalse(v.review_states())
+        v.set_regions(detailed)
+        v.restore_reviews(states)
+        self.assertEqual(v.demo_note.text(), "second")
+        v.switch_regions(dk)
+        self.assertEqual(v.demo_note.text(), "updated")
+        v.clear_selection()
+        self.assertEqual(list(v.review_states()), ["a2009s"])
+
+    def test_study_vertex_is_label_restricted_and_reproducible(self):
+        from study_guide import STUDIES, example_vertex
+        regions = fake_regions()
+        for h in regions.hemispheres:
+            h.names = ["unknown", "parstriangularis", "rostralmiddlefrontal"]
+        key, index, point = example_vertex(regions, STUDIES[0])
+        self.assertEqual((key, index), (("rh", 1), 0))
+        np.testing.assert_array_equal(point, [40, 0, 0])
+        self.assertEqual(example_vertex(regions, STUDIES[1])[0], ("lh", 2))
+        regions.hemispheres[0].names[2] = "other"
+        with self.assertRaises(ValueError):
+            example_vertex(regions, STUDIES[1])
 
     def test_small_click_motion_picks_but_a_returning_drag_does_not(self):
         canvas = QWidget()

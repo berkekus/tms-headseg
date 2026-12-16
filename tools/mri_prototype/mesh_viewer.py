@@ -4,7 +4,7 @@ import numpy as np
 from PySide6.QtCore import QEvent, QTimer, QSignalBlocker, Qt, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QIcon, QPixmap, QSurfaceFormat
 from PySide6.QtWidgets import (
-    QApplication, QLineEdit, QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
+    QApplication, QMenu, QToolButton, QLineEdit, QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
     QScrollArea, QSizePolicy, QStyle, QTabWidget, QVBoxLayout, QWidget,
 )
 
@@ -12,7 +12,9 @@ REGION_ATLASES = (("Off", ""), ("DK40 · 34 regions per side", "DK40"), ("a2009s
                   ("HCP-MMP1 · 180 regions per side", "HCP_MMP1"))
 PICK_RADIUS_MM = 5.0
 
+from study_guide import StudyGuide, add_study_reference
 from viewer import label_color
+from review_geometry import atlas_metrics, model_key
 from model import DEFAULT_SURFACE_STEP, DEFAULT_SURFACE_SMOOTHING
 from visual_theme import ValueSlider, NumberField, Choice, RowCheckBox, compact_action, compact_choice
 
@@ -122,7 +124,7 @@ def prepare_atlas(regions):
     from scipy.spatial import cKDTree
     trees = {h.name: cKDTree(h.points) for h in regions.hemispheres}
     geometry = {h.name: region_geometry(h.points, h.triangles) for h in regions.hemispheres}
-    return regions, trees, geometry
+    return regions, trees, geometry, atlas_metrics(regions)
 
 
 def colored_actor(poly, colors):
@@ -161,7 +163,8 @@ def region_title(regions, hemi, label):
         text = DK_WORDS.get(raw, raw)
     elif regions.atlas == "a2009s":
         text = raw.replace("G_and_S_", "Gyrus and sulcus ").replace("G_", "Gyrus ").replace("S_", "Sulcus ")
-        text = text.replace("_", " ").replace("-", " ")
+        text = {"G_front_inf-Triangul": "pars triangularis", "G_front_middle": "middle frontal gyrus"}.get(
+            raw, text.replace("_", " ").replace("-", " "))
     else:
         text = raw
     name = f"{regions_module().HEMISPHERE_NAMES[hemi.name]} {text}"
@@ -180,10 +183,17 @@ class MeshView(QWidget):
     regions_requested = Signal(str)
     region_picked = Signal(str)
     demo_changed = Signal()
+    locate_requested = Signal(object)
+    open_review = Signal()
+    save_point_requested = Signal()
 
     def __init__(self):
         super().__init__()
         self.demo_entries = []
+        self.other_reviews = {}
+        self.undo_stack, self.redo_stack = [], []
+        self.last_location = None
+        self.active_position = None
         self.demo_markers = []
         self.pick_point = None
         self.demo_selection = None
@@ -308,6 +318,7 @@ class MeshView(QWidget):
         surface.addWidget(self.summary)
         surface.addStretch()
         self.build_region_controls(regions)
+        self.guide = StudyGuide(self, page("Study guide"))
         self.set_detail_available(True)
         self.show_planes = RowCheckBox("Show MRI slice planes")
         self.show_planes.setToolTip("Planes follow the slice positions in MRI images.")
@@ -363,10 +374,26 @@ class MeshView(QWidget):
         self.confirm_demo = QPushButton("Use region")
         self.confirm_demo.setObjectName("primary")
         self.confirm_demo.clicked.connect(self.confirm_region)
-        self.clear_demo = QPushButton("Clear all")
-        self.clear_demo.clicked.connect(self.clear_selection)
+        self.mri_button = QPushButton("Show MRI")
+        self.mri_button.setToolTip("Open the axial, coronal and sagittal slices at this position.")
+        self.review_tools = QToolButton()
+        self.review_tools.setText("Review tools")
+        self.review_tools.setObjectName("importOptions")
+        self.review_tools.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        menu = QMenu(self.review_tools)
+        self.review_tools.setMenu(menu)
+        self.load_action = menu.addAction("Open saved review (JSON)...", self.open_review.emit)
+        self.undo_action = menu.addAction("Undo", lambda: self.restore_entries(self.undo_stack, self.redo_stack))
+        self.redo_action = menu.addAction("Redo", lambda: self.restore_entries(self.redo_stack, self.undo_stack))
+        self.lines_action = menu.addAction("Project distance lines over surface")
+        self.lines_action.setCheckable(True)
+        self.lines_action.setChecked(True)
+        self.lines_action.toggled.connect(self.draw_entries)
+        self.lines_action.toggled.connect(self.update_demo)
+        self.clear_action = menu.addAction("Clear all entries", self.clear_selection)
         row.addWidget(self.confirm_demo)
-        self.clear_demo.setToolTip("Remove every entry and note from this review.")
+        row.addWidget(self.mri_button)
+        row.addWidget(self.review_tools)
         saved = QHBoxLayout()
         self.saved_points = Choice()
         self.saved_points.setAccessibleName("Added regions and points")
@@ -378,12 +405,17 @@ class MeshView(QWidget):
         self.demo_note.setAccessibleName("Note for selected entry")
         self.demo_note.setMaxLength(500)
         self.demo_note.textEdited.connect(self.edit_note)
+        self.demo_note.editingFinished.connect(self.end_note_edit)
+        self.editing_note = False
+        self.save_point_button = QPushButton("Save point")
+        self.save_point_button.setToolTip("Save the selected entry and note as a review JSON file.")
+        self.save_point_button.clicked.connect(self.save_point_requested.emit)
         self.remove_demo = QPushButton("Remove")
         self.remove_demo.clicked.connect(self.remove_entry)
         saved.addWidget(self.saved_points, 2)
         saved.addWidget(self.demo_note, 2)
+        saved.addWidget(self.save_point_button)
         saved.addWidget(self.remove_demo)
-        saved.addWidget(self.clear_demo)
         card.addLayout(saved)
         self.measurement = QLabel()
         self.measurement.setObjectName("reviewMeasure")
@@ -410,33 +442,80 @@ class MeshView(QWidget):
         self.presets = {}
         self.update_layer_hint()
         self.inspector.currentChanged.connect(self.update_pick_caption)
+        self.inspector.currentChanged.connect(self.study_tab_changed)
+
+    def study_tab_changed(self, index):
+        self.demo_toggle.setVisible(index != 3 or bool(self.demo_entries))
+        if index == 3:
+            self.demo_toggle.setChecked(False)
+            self.guide.refresh()
+        else:
+            self.guide.loading = False
+            self.guide.reset()
 
     def toggle_demo(self, active):
         self.demo_card.setVisible(active)
+        if not active:
+            self.send_position(None)
         self.draw_entries()
         if active:
             self.set_panel(True)
             self.inspector.setCurrentIndex(2)
             self.update_demo()
 
-    def confirm_region(self):
-        if self.selected_key not in self.region_items or self.selected_key in self.hidden_regions:
-            return
-        side, label = self.selected_key
-        entry = {
+    def region_mean(self, key):
+        side, label = key
+        hemi = next(h for h in self.regions.hemispheres if h.name == side)
+        return hemi.points[hemi.labels == label].mean(axis=0, dtype=float)
+
+    def make_entry(self, key, method, position, note=""):
+        side, label = key
+        return {
             "atlas": self.regions.atlas, "hemisphere": side, "label_index": int(label),
-            "name": self.region_items[self.selected_key].text(),
-            "source": "surface_atlas" if self.regions.surface == "pial" else "E4_prediction",
-            "method": "surface_click" if self.pick_point is not None else "vertex_mean",
-            "ras_mm": self.preview_position.tolist(), "note": "",
+            "name": self.region_items[key].text(), "source": self.review_source,
+            "model_key": self.review_key, "area_mm2": self.areas[key],
+            "opposite_mm2": self.opposite_areas.get(key),
+            "method": method, "ras_mm": list(map(float, position)), "note": note,
             "units_assumed": bool(getattr(self.model, "units_assumed", False)),
             "fmri_used": False, "clinical_use": False,
         }
+
+    def snapshot(self):
+        return [entry.copy() for entry in self.demo_entries], self.saved_points.currentIndex()
+
+    def remember(self):
+        self.undo_stack.append(self.snapshot())
+        del self.undo_stack[:-30]
+        self.redo_stack.clear()
+
+    def restore_entries(self, source, destination):
+        if source:
+            destination.append(self.snapshot())
+            self.clear_pick()
+            self.demo_entries, index = source.pop()
+            self.sync_entries(index)
+
+    def import_entries(self, entries):
+        self.remember()
+        self.clear_pick()
+        self.demo_entries = entries
+        self.demo_toggle.setChecked(True)
+        self.sync_entries(len(entries) - 1)
+
+    def confirm_region(self, *, study_example=None):
+        if self.selected_key not in self.region_items or self.selected_key in self.hidden_regions:
+            return
+        self.remember()
+        method = "surface_click" if self.pick_point is not None else "vertex_mean"
+        entry = self.make_entry(self.selected_key, method, self.preview_position)
+        if study_example:
+            add_study_reference(entry, self, study_example)
         self.confirmed_preview = entry
         self.demo_entries.append(entry)
         self.sync_entries(len(self.demo_entries) - 1)
 
     def clear_selection(self):
+        self.remember()
         self.confirmed_preview = None
         self.demo_entries.clear()
         self.sync_entries(-1)
@@ -444,25 +523,43 @@ class MeshView(QWidget):
     def remove_entry(self):
         index = self.saved_points.currentIndex()
         if index >= 0:
+            self.remember()
             if self.demo_entries.pop(index) is self.confirmed_preview:
                 self.confirmed_preview = None
             self.sync_entries(min(index, len(self.demo_entries) - 1))
 
     def sync_entries(self, index):
+        self.demo_toggle.setText(f"Anatomy review ({len(self.demo_entries)})" if self.demo_entries else "Anatomy review")
+        self.demo_toggle.setVisible(self.inspector.currentIndex() != 3 or bool(self.demo_entries))
         with QSignalBlocker(self.saved_points):
             self.saved_points.clear()
             for i, entry in enumerate(self.demo_entries, 1):
-                self.saved_points.addItem(f"#{i}  {entry['name']}")
+                prefix = entry.get("study_example", "")
+                self.saved_points.addItem(f"#{i} {prefix}  {entry['name']}")
             self.saved_points.setCurrentIndex(index)
         self.review_entry(index)
         self.demo_changed.emit()
 
+    def end_note_edit(self):
+        self.editing_note = False
+
     def edit_note(self, text):
         if self.demo_selection:
+            if not self.editing_note:
+                self.remember()
+                self.editing_note = True
+                self.undo_action.setEnabled(True)
+                self.redo_action.setEnabled(False)
             self.demo_selection["note"] = text
+            self.save_point_button.setText("Save point")
+            self.demo_changed.emit()
 
     def review_entry(self, index):
+        self.end_note_edit()
+        if self.sender() is self.saved_points:
+            self.clear_pick()
         self.demo_selection = self.demo_entries[index] if index >= 0 else None
+        self.save_point_button.setText("Save point")
         self.demo_note.setText(self.demo_selection["note"] if self.demo_selection else "")
         self.update_demo()
         self.draw_entries()
@@ -471,11 +568,35 @@ class MeshView(QWidget):
         if self.renderer is None:
             return
         for marker in self.demo_markers:
-            self.renderer.RemoveActor(marker)
+            self.renderer.RemoveViewProp(marker)
         self.demo_markers.clear()
         if self.demo_toggle.isChecked():
+            previous = None
             for entry in self.demo_entries:
-                if entry["method"] != "surface_click" or (entry["hemisphere"], entry["label_index"]) in self.hidden_regions:
+                if (entry["hemisphere"], entry["label_index"]) in self.hidden_regions:
+                    previous = None
+                    continue
+                if self.lines_action.isChecked() and previous is not None:
+                    from vtkmodules.vtkFiltersSources import vtkLineSource
+                    from vtkmodules.vtkRenderingCore import vtkActor2D, vtkCoordinate, vtkPolyDataMapper2D
+                    line = vtkLineSource()
+                    line.SetPoint1(*previous)
+                    line.SetPoint2(*entry["ras_mm"])
+                    coords = vtkCoordinate()
+                    coords.SetCoordinateSystemToWorld()
+                    mapper = vtkPolyDataMapper2D()
+                    mapper.SetTransformCoordinate(coords)
+                    mapper.SetInputConnection(line.GetOutputPort())
+                    actor = vtkActor2D()
+                    actor.SetMapper(mapper)
+                    actor.GetProperty().SetColor(1, .78, .12)
+                    actor.GetProperty().SetLineWidth(3)
+                    actor.PickableOff()
+                    actor.UseBoundsOff()
+                    self.renderer.AddViewProp(actor)
+                    self.demo_markers.append(actor)
+                previous = entry["ras_mm"]
+                if entry["method"] != "surface_click":
                     continue
                 marker = self.point_marker(entry["ras_mm"], 3.1)
                 marker.GetProperty().SetColor(*((1, .74, .06) if entry is self.demo_selection else (.1, .9, 1)))
@@ -486,13 +607,25 @@ class MeshView(QWidget):
     def xyz(point):
         return ", ".join(f"{v:.1f}" for v in point)
 
+    def send_position(self, position):
+        self.active_position = None if position is None else tuple(position)
+        if self.active_position != self.last_location:
+            self.last_location = self.active_position
+            self.locate_requested.emit(self.active_position)
+
     def update_demo(self):
         selected = self.selected_key in self.region_items and self.selected_key not in self.hidden_regions
         complete = self.confirmed_preview is not None or (self.demo_entries and not selected)
-        self.confirm_demo.setEnabled(selected and not complete and self.detail_available)
         self.confirm_demo.setVisible(bool(selected and not complete))
-        for widget in (self.remove_demo, self.clear_demo, self.saved_points, self.demo_note):
-            widget.setVisible(bool(self.demo_entries))
+        self.undo_action.setEnabled(bool(self.undo_stack))
+        self.redo_action.setEnabled(bool(self.redo_stack))
+        self.clear_action.setEnabled(bool(self.demo_entries))
+        self.load_action.setEnabled(self.regions is not None and self.detail_available)
+        self.review_tools.setEnabled(self.detail_available)
+        self.confirm_demo.setDisabled(not selected or bool(complete) or not self.detail_available or len(self.demo_entries) >= 1000)
+        for widget in (self.remove_demo, self.saved_points, self.demo_note, self.save_point_button):
+            widget.setVisible(bool(complete and self.demo_selection))
+        self.save_point_button.setEnabled(self.detail_available and bool(complete))
         self.confirm_demo.setText("Add point" if self.pick_point is not None else "Add region")
         step = "1 / 3    Choose a point or region"
         if not self.regions_supported:
@@ -501,19 +634,22 @@ class MeshView(QWidget):
             message = "Choose a map under Cortical atlas. Start with DK40 for broader regions."
         elif complete:
             step = f"3 / 3    Review and export   |   {len(self.demo_entries)} added"
-            message = "Add a note below or select another point. Use Export for a PDF or JSON before changing maps."
+            message = "Add a note and choose Save point. Export creates a report for the current atlas."
         elif not selected:
             message = "Click the brain to mark a surface point, or select a name to record the region\u2019s mean position."
         else:
             side, label = self.selected_key
             if self.pick_point is None:
-                hemi = next(h for h in self.regions.hemispheres if h.name == side)
-                self.preview_position = hemi.points[hemi.labels == label].mean(axis=0, dtype=float)
+                self.preview_position = self.region_mean(self.selected_key)
                 step = "2 / 3    Check the region mean"
             else:
                 self.preview_position = self.pick_point
                 step = "2 / 3    Check the surface point"
             message = f"{self.region_items[self.selected_key].text()}\nModel RAS ({self.xyz(self.preview_position)}) mm"
+        if complete and self.demo_selection and self.demo_selection.get("study_example"):
+            step = f"{self.demo_selection['study_example']}   /   Your point in Anatomy review"
+            message = ("Show MRI checks the point in three slices. "
+                       "Add a note and choose Save point. Export includes the reference distance.")
         self.review_step.setText(step)
         self.demo_status.setText(message)
         info = "Anatomical demo only. No fMRI or clinical targeting."
@@ -522,21 +658,44 @@ class MeshView(QWidget):
             item = self.demo_selection
             kind = "Point" if item["method"] == "surface_click" else "Mean"
             info = f"#{i+1} {kind} RAS ({self.xyz(item['ras_mm'])}) mm"
+            if "reference_distance_mm" in item:
+                info += f"   |   Geometric reference {item['reference_distance_mm']:.2f} mm"
             if i > 0:
                 from math import dist
                 distance = dist(item["ras_mm"], self.demo_entries[i - 1]["ras_mm"])
                 info += f"   |   #{i} to #{i+1} straight line {distance:.2f} mm"
             if (item["hemisphere"], item["label_index"]) in self.hidden_regions:
                 info += " (hidden)"
+        position = None
+        key = None
+        if selected and not complete:
+            key, position = self.selected_key, self.preview_position
+        elif self.demo_selection:
+            key = (item["hemisphere"], item["label_index"])
+            position = item["ras_mm"]
+        if key is not None:
+            side = "Left" if key[0] == "lh" else "Right"
+            opposite = "Right" if key[0] == "lh" else "Left"
+            area = f"{side} surface {self.areas[key]:,.1f} mm\u00b2"
+            if key in self.opposite_areas:
+                area += f"   |   {opposite} counterpart {self.opposite_areas[key]:,.1f} mm\u00b2"
+            info = area if not complete else info + "\n" + area
+        if getattr(self.model, "units_assumed", False):
+            info += "   |   Assumed mm, scale unverified"
+        self.mri_button.setVisible(position is not None)
+        if self.demo_toggle.isChecked():
+            self.send_position(position)
+        if self.lines_action.isChecked() and len(self.demo_entries) > 1:
+            info += "   |   Projected lines"
         self.measurement.setText(info)
-        self.measurement.setToolTip("Anatomical demo only. Distances are straight lines between consecutive entries.")
+        self.measurement.setToolTip("Anatomical demo only. Straight-line distances. The study reference is a geometric example only.")
 
     def set_panel(self, visible):
         self.inspector.setVisible(visible)
         self.panel_button.setText("Hide panel" if visible else "Show panel")
 
     def update_pick_caption(self):
-        show = self.inspector.currentIndex() != 2 and self.selected_key is not None
+        show = self.inspector.currentIndex() < 2 and self.selected_key is not None
         text = self.region_picked_label.text() if show else ""
         self.picked_name.setToolTip(text)
         self.picked_name.setText(self.picked_name.fontMetrics().elidedText(
@@ -633,6 +792,7 @@ class MeshView(QWidget):
 
     def set_detail_available(self, available):
         self.detail_available = available
+        self.guide.refresh()
         if hasattr(self, "demo_card"):
             self.update_demo()
         self.region_atlas.setEnabled(available and self.regions_supported)
@@ -1120,16 +1280,54 @@ class MeshView(QWidget):
             self.region_atlas.setCurrentIndex(max(0, self.region_atlas.findData(atlas)))
         self.sync_choices()
 
+    def review_states(self):
+        """Keep confirmed entries separate for each atlas of the current model."""
+        from region_review import review_record
+        states = self.other_reviews.copy()
+        if self.demo_entries:
+            entries, index = self.snapshot()
+            states[self.regions.atlas] = {"record": review_record(entries), "selected": index}
+        return states
+
+    def restore_reviews(self, states):
+        from review_geometry import validated_entries
+        self.other_reviews = states.copy()
+        if self.regions is None or self.regions.atlas not in states:
+            return
+        saved = states[self.regions.atlas]
+        entries = validated_entries(saved["record"], self)
+        self.other_reviews.pop(self.regions.atlas)
+        self.demo_entries = entries
+        self.sync_entries(max(0, min(saved["selected"], len(entries) - 1)))
+
+    def switch_regions(self, regions, *prepared):
+        states = self.review_states()
+        self.set_regions(regions, *prepared)
+        self.restore_reviews(states)
+
     def reset_regions(self):
+        self.other_reviews.clear()
+        self.demo_toggle.setChecked(False)
+        self.lines_action.setChecked(True)
+        self.dim.setChecked(False)
         self.set_regions(None)
         with QSignalBlocker(self.region_targets):
             self.region_targets.setChecked(False)
 
-    def set_regions(self, regions, trees=None, geometry=None):
+    def set_regions(self, regions, trees=None, geometry=None, metrics=None):
         """Show an atlas (CortexRegions) on the cortex, or remove it with None."""
+        self.guide.reset()
+        self.clear_pick()
+        self.demo_entries.clear()
+        self.undo_stack.clear()
+        self.redo_stack.clear()
+        self.sync_entries(-1)
         self.regions = regions
-        if self.demo_selection is not None:
-            self.clear_selection()
+        if regions is not None:
+            metrics = metrics or atlas_metrics(regions)
+            self.review_key = model_key(metrics, self.model)
+            self.review_source = "surface_atlas" if regions.surface == "pial" else "E4_prediction"
+            self.areas, self.opposite_areas = metrics[1:]
         self.hidden_regions.clear()
         self.region_trees = {}
         self.region_list.blockSignals(True)
@@ -1181,6 +1379,7 @@ class MeshView(QWidget):
         self.set_region_controls(self.regions_supported)
         self.update_layer_hint()
         self.refresh_regions(geometry)
+        self.guide.refresh()
 
     def refresh_regions(self, geometry=None):
         self.update_demo()
@@ -1274,7 +1473,7 @@ class MeshView(QWidget):
                 item.setCheckState(Qt.CheckState.Unchecked if key in hidden else Qt.CheckState.Checked)
         self.queue_visibility()
 
-    def nearest_region(self, point):
+    def nearest_region(self, point, *, include_hidden=False):
         """Return the visible label and its name within PICK_RADIUS_MM of a world point."""
         if self.regions is None:
             return None
@@ -1290,7 +1489,7 @@ class MeshView(QWidget):
         label = int(hemi.labels[index])
         if label == module.UNKNOWN:
             return None, f"{module.HEMISPHERE_NAMES[hemi.name]} medial wall · not cortex"
-        if (hemi.name, label) in self.hidden_regions:
+        if not include_hidden and (hemi.name, label) in self.hidden_regions:
             return None
         return (hemi.name, label), region_title(self.regions, hemi, label)
 
@@ -1370,8 +1569,15 @@ class MeshView(QWidget):
             name = self.region_at(point)
             if name:
                 self.show_pick(point, name)
+                self.guide.compare(point, name)
                 return
-        self.clear_pick()
+        if self.guide.key is not None:
+            self.guide.manual = None
+            key = self.guide.key
+            self.show_pick(None, self.region_items[key].text(), key)
+            self.guide.refresh()
+        else:
+            self.clear_pick()
 
     def focus_item(self, item, previous):
         if item is None or item.isHidden():
@@ -1402,8 +1608,9 @@ class MeshView(QWidget):
             rgb[mask] = original
             scalars.Modified()
         self.dimmed.clear()
-        if self.dim.isChecked() and self.selected_key is not None:
-            side, label = self.selected_key
+        guide_key = self.guide.key if self.selected_key is not None else None
+        if guide_key is not None or (self.dim.isChecked() and self.selected_key is not None):
+            side, label = guide_key or self.selected_key
             for hemi in self.regions.hemispheres:
                 scalars = self.region_colors.get(hemi.name)
                 if scalars is None:

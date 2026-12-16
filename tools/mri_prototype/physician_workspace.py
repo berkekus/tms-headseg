@@ -84,6 +84,8 @@ class PhysicianWorkspace(QObject):
         self.build_button.setToolTip("Build from the T1 MRI open in this study using the workstation model.")
         self.stop_button = self.button("Stop preparation", self.stop)
         self.review_button = self.button("View in 3D", lambda: window.tabs.setCurrentIndex(2), primary=True)
+        self.window.mesh_view.save_point_button.setToolTip(
+            "Save this point and note together with all added entries and the current view.")
         self.save_button = self.button("Save view…", self.save_view, primary=True)
         self.result_tools = QToolButton()
         self.result_tools.setText("Review")
@@ -167,6 +169,7 @@ class PhysicianWorkspace(QObject):
         self.progress_timer.setInterval(400)
         self.progress_timer.timeout.connect(self.refresh)
         self.progress_timer.start()
+        window.mesh_view.demo_changed.connect(self.refresh_save)
         self.refresh()
 
     def button(self, text, action, primary=False):
@@ -219,13 +222,8 @@ class PhysicianWorkspace(QObject):
         self.stop_button.setVisible(running)
         self.review_button.setVisible(result_open and not viewing_3d and not running)
         self.views_menu.menuAction().setVisible(viewing_3d and bool(self.saved_views))
-        self.save_button.setVisible(viewing_3d)
-        dirty = viewing_3d and self.dirty()
-        self.save_button.setText(("Save view" if dirty else "Saved") if self.view_name else "Save view…")
-        self.save_button.setEnabled(not w.busy and (dirty or not self.view_name))
-        if viewing_3d and not w.busy:
-            suffix = f" · {self.view_name}" if self.view_name else ""
-            self.save_button.setToolTip(("Unsaved view changes" if dirty else "Current 3D view") + suffix)
+        self.save_button.setVisible(result_open and not running)
+        self.refresh_save()
         self.overlay_button.setVisible(w.overlay is not None)
         self.result_tools.setVisible(result_open and not running)
         self.result_tools.setEnabled(not w.busy)
@@ -255,6 +253,16 @@ class PhysicianWorkspace(QObject):
         if fingerprint(path) != digest:
             raise ValueError("The source MRI changed while it was being opened.")
         return volume, digest
+
+    def refresh_save(self):
+        w = self.window
+        if self.result_id is None or w.head_model is None:
+            return
+        dirty = self.dirty()
+        self.save_button.setText(("Save view" if dirty else "Saved") if self.view_name else "Save view…")
+        self.save_button.setEnabled(not w.busy and (dirty or not self.view_name))
+        suffix = f" · {self.view_name}" if self.view_name else ""
+        self.save_button.setToolTip("Save the camera, layers, MRI slices, all added points and notes" + suffix)
 
     def open_mri(self):
         if self.window.busy:
@@ -432,12 +440,18 @@ class PhysicianWorkspace(QObject):
             def read():
                 model = load_model(self.allowed_path(folder))
                 source = self.allowed_path(model.volume.path)
-                return model, result_identity(model), source, fingerprint(source)
+                digest = fingerprint(source)
+                study = self.store.remember_source(self.account, source, digest)
+                result = self.store.add_result(self.account, study, "head", model.directory, result_identity(model))
+                name, views = self.store.views(self.account, result)
+                state = views.get(name)
+                regions = (regions_module().subject_regions(model.directory, state["atlas"])
+                           if state and state["atlas"] else None)
+                return model, source, digest, study, result, state, regions
 
             def loaded(data):
-                model, digest, self.source_path, self.source_digest = data
-                self.study_id = self.store.remember_source(self.account, self.source_path, self.source_digest)
-                self.new_head_loaded((model, digest))
+                model, self.source_path, self.source_digest, self.study_id, result, state, regions = data
+                self.show_model(model, result, state, regions)
 
             self.window.run_task(read, loaded, activity="Opening saved head model")
 
@@ -535,6 +549,9 @@ class PhysicianWorkspace(QObject):
     def show_model(self, model, result, state=None, regions=None):
         w = self.window
         self.reset_view_record(result)
+        # A fresh result must never overwrite an earlier view that was not loaded.
+        if state is None:
+            self.view_name = None
         w.mesh_view.show_planes.setChecked(False)
         w.mesh_view.region_targets.setChecked(False)
         self.overlay_button.setChecked(True)
@@ -543,7 +560,11 @@ class PhysicianWorkspace(QObject):
         w.tabs.setCurrentIndex(2)
         w.mesh_view.ensure_renderer()
         if state is not None:
-            self.restore_view(state, regions)
+            try:
+                self.restore_view(state, regions)
+            except (KeyError, TypeError, ValueError):
+                self.view_name = None
+                raise
         self.baseline = self.view_state()
         if self.view_name and state is not None:
             set_message(w.feedback, "success", f"Restored view · {self.view_name}")
@@ -557,6 +578,10 @@ class PhysicianWorkspace(QObject):
     def view_state(self):
         w = self.window
         state = w.mesh_view.view_state()
+        reviews = w.mesh_view.review_states()
+        if reviews:
+            state.update(reviews=reviews, review_open=w.mesh_view.demo_toggle.isChecked(),
+                         review_lines=w.mesh_view.lines_action.isChecked(), review_dim=w.mesh_view.dim.isChecked())
         state.update({"slices": [panel.slider.value() for panel in w.panels], "level": w.level.value(),
                       "width": w.width.value(), "overlay_opacity": w.opacity.value(),
                       "overlay_visible": self.overlay_button.isChecked()})
@@ -564,14 +589,20 @@ class PhysicianWorkspace(QObject):
 
     def restore_view(self, state, regions):
         w = self.window
-        for panel, index in zip(w.panels, state["slices"], strict=True):
-            panel.slider.setValue(index)
         w.level.setValue(state["level"])
         w.width.setValue(state["width"])
         w.opacity.setValue(state["overlay_opacity"])
         self.overlay_button.setChecked(state["overlay_visible"])
         self.toggle_overlay(state["overlay_visible"])
-        w.mesh_view.restore_view(state, regions)
+        view = w.mesh_view
+        view.restore_view(state, regions)
+        view.lines_action.setChecked(state.get("review_lines", True))
+        view.dim.setChecked(state.get("review_dim", False))
+        view.restore_reviews(state.get("reviews", {}))
+        view.demo_toggle.setChecked(state.get("review_open", False))
+        # Restoring a selected point can recenter the linked slices.
+        for panel, index in zip(w.panels, state["slices"], strict=True):
+            panel.slider.setValue(index)
 
     def dirty(self):
         return self.baseline is not None and self.window.head_model is not None and self.view_state() != self.baseline
@@ -581,7 +612,7 @@ class PhysicianWorkspace(QObject):
             return False
         name = self.view_name
         if new or not name:
-            name, accepted = QInputDialog.getText(self.window, "Save 3D view", "View name")
+            name, accepted = QInputDialog.getText(self.window, "Save view and anatomy review", "View name")
             if not accepted:
                 return False
         try:
@@ -593,6 +624,7 @@ class PhysicianWorkspace(QObject):
             self.window.show_notice("error", "View could not be saved", str(error))
             return False
         self.baseline = state
+        self.window.mesh_view.end_note_edit()
         set_message(self.window.feedback, "success", f"View saved · {self.view_name}")
         self.refresh()
         return True
@@ -610,7 +642,7 @@ class PhysicianWorkspace(QObject):
         heading = QLabel("Save view changes before leaving?")
         heading.setObjectName("cardTitle")
         layout.addWidget(heading)
-        layout.addWidget(QLabel("The study result remains available."))
+        layout.addWidget(QLabel("Save to keep your points, notes and display settings."))
 
         discard_code = 2
         stay = self.button("Stay in study", dialog.reject)

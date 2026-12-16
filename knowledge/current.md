@@ -23,9 +23,13 @@ sources:
 
 # Current State
 
+## Template study guide - 2026-12-16
+
+The [study guide](references/anatomical-localization-studies.md) offers two provisional reading examples. The [MNI152 exercise](experiments/workbench-atlas-ui.md) compares manual picks with atlas-specific geometric references on DK40 and a2009s. Physician views retain confirmed reviews and notes separately for each atlas. No indication or clinical target is approved.
+
 ## Workbench atlas review — 2026-12-15
 
-The local MNI152 demo supports DK40 and a2009s. Both workspaces now separate tissue, surface and region controls from camera reset. [EXP-012](experiments/workbench-atlas-ui.md) records 132 passing tests and native Windows checks. The Module B demo supports manual surface points, region vertex means, consecutive distances, notes and PDF/JSON export without fMRI. Physical touchpad and cross-platform review remain open.
+The local MNI152 demo supports DK40 and a2009s. Both workspaces now separate tissue, surface and region controls from camera reset. [EXP-012](experiments/workbench-atlas-ui.md) records 132 passing tests and native Windows checks. Anatomy review now links points to MRI slices, compares mesh area by atlas name and reopens compatible v3 JSON. The PDF can include the visible 3D rendering. Functional analysis remains separate. Physical touchpad and cross-platform review remain open.
 
 ## Functional map intake — 2026-12-09
 

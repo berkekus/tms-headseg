@@ -3,8 +3,8 @@
 import colorsys
 
 import numpy as np
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QImage, QPainter
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from visual_theme import ValueSlider
@@ -40,9 +40,25 @@ def render_slice(volume, labels, axis, index, level, width, opacity, colors=None
                   QImage.Format.Format_RGB888).copy()
 
 
+def display_voxel(volume, ras):
+    if volume is None or ras is None:
+        return None
+    xyz = np.linalg.solve(volume.image.affine, [*ras, 1.0])[:3]
+    shape = np.asarray(volume.data.shape)
+    if not np.all(np.isfinite(xyz) & (xyz >= -.5) & (xyz < shape - .5)):
+        return None
+    return np.floor(xyz + .5).astype(int)
+
+
+def slice_marker(shape, voxel, axis):
+    u, v = [i for i in range(3) if i != axis]
+    return (voxel[u] + .5) / shape[u], 1 - (voxel[v] + .5) / shape[v]
+
+
 class Canvas(QWidget):
     def __init__(self, directions):
         super().__init__()
+        self.marker = None
         self.image = None
         self.aspect = 1.
         self.directions = directions
@@ -68,6 +84,15 @@ class Canvas(QWidget):
         height = width / self.aspect
         target = QRectF(area.center().x() - width / 2, area.center().y() - height / 2, width, height)
         painter.drawImage(target, self.image)
+        if self.marker is not None:
+            x, y = self.marker
+            center = QPointF(target.left() + width*x, target.top() + height*y)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            for color, pen_width in (("#101c21", 4), ("#ffc642", 2)):
+                painter.setPen(QPen(QColor(color), pen_width))
+                painter.drawEllipse(center, 5, 5)
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    painter.drawLine(center + QPointF(7*dx, 7*dy), center + QPointF(16*dx, 16*dy))
         left, right, top, bottom = self.directions
         painter.setPen(QColor("#d9e8e9"))
         painter.drawText(7, self.height() // 2, left)
@@ -80,6 +105,7 @@ class SlicePanel(QFrame):
     def __init__(self, title, axis, directions):
         super().__init__()
         self.axis = axis
+        self.review_voxel = None
         self.volume = None
         self.labels = None
         self.colors = {}
@@ -106,6 +132,8 @@ class SlicePanel(QFrame):
         layout.addWidget(self.slider)
 
     def set_volume(self, volume):
+        self.review_voxel = None
+        self.canvas.marker = None
         self.volume = volume
         self.labels = None
         self.colors = {}
@@ -117,7 +145,20 @@ class SlicePanel(QFrame):
             self.slider.setValue(volume.data.shape[self.axis] // 2)
         self.refresh()
 
+    def locate(self, voxel):
+        self.review_voxel = voxel
+        if voxel is not None:
+            self.slider.setValue(int(voxel[self.axis]))
+        self.update_marker()
+        self.canvas.update()
+
+    def update_marker(self):
+        voxel = self.review_voxel
+        self.canvas.marker = (slice_marker(self.volume.data.shape, voxel, self.axis)
+                              if voxel is not None and self.slider.value() == voxel[self.axis] else None)
+
     def refresh(self):
+        self.update_marker()
         if self.volume is None:
             self.canvas.image = None
             self.position.setText("—")

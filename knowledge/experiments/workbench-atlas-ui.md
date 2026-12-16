@@ -65,6 +65,28 @@ The [review workflow](../../tools/mri_prototype/README.md#anatomy-review) now ex
 
 The interface now names this workflow Anatomy review. It separates choosing, confirming and reviewing entries. A native Physician run with the MNI152 example exercised light and dark layouts, atlas switching and report generation. The rendered sample PDF contained a surface click and a vertex mean, separate RAS columns, a distance and three coordinate projections. Projections are shown only when space permits. They do not represent MRI slices. The 18 focused region and E4 tests passed, including step progression and multi-page export with long notes.
 
+## 2026-12-16 anatomy review checks
+
+The [review guide](../../tools/mri_prototype/README.md#anatomy-review) describes linked MRI markers, vertex-weighted region areas, comparisons, history and model-bound JSON. The v3 workflow supersedes the earlier v2 demonstration. Geometry compatibility is separate from identity verification.
+
+The focused region, E4, prototype and Physician resume tests passed. Synthetic checks covered anisotropic display voxels, flipped rows, out-of-grid points, fractional triangle area, opposite-side matching, undo and rejected model or position mismatches. A native Windows Physician run on the MNI152 DK40 example added two points, toggled projected lines, exercised undo and redo, checked all three linked slice markers, exported PDF and JSON, cleared entries and reopened the JSON. Local examples are in outputs/atlas-ui. The line is a display projection of a straight segment. Neither its placement nor the area estimate establishes clinical performance.
+
+## 2026-12-16 study guide
+
+The [reading note](../references/anatomical-localization-studies.md) distinguishes research anatomy from the example rule. On the local MNI152 DK40 model, the [guide](../../tools/mri_prototype/study_guide.py) computes the mean of all vertices in the specific parcel, then selects its nearest member by Euclidean distance (first index on ties). Right parstriangularis had 2,143 vertices and selected zero-based index 116778 at model RAS (49.89, 37.12, 9.79) mm. Left rostralmiddlefrontal had 6,599 vertices and selected index 111105 at (-35.86, 48.63, 15.73) mm. These points depend on sampling density. Neither was prescribed by a publication.
+
+The focused command `python -B -m unittest test_regions_view test_e4_regions test_workspace.WorkspaceTests.test_one_mri_prediction_save_and_resume` passed 24 tests. A native Qt Physician run on the same template exercised each study, a simulated click offset from the projected point, reveal, transfer of the manual mark, camera restoration and absence of automatic review entries. Images at 1300 by 850 and 1100 by 740 logical pixels were saved under outputs/atlas-ui. No human rater data or treatment outcomes were collected.
+
+## Guided handoff to Anatomy review
+
+The revised flow loads DK40 on example selection when no atlas is open. A matching manual pick is required for **Add to Anatomy review**. The optional geometric comparison is never added. The example label records context, without asserting a diagnosis. A native MNI152 run checked single addition, all three MRI markers, JSON round trip and switching to the other example. The focused suite passed 24 tests, including rejection of an outside-region click in the guide. Independent free selection remains available in Anatomy review.
+
 ## Limits
 
 These checks establish software behavior on this Windows setup. Physical touchpad hardware, macOS behavior, clinical use, atlas accuracy and human usability acceptance were not tested. Display labels retain their original atlas names in tooltips. Highlights are temporary and do not change saved geometry or labels. See [Explore an atlas](../../tools/mri_prototype/README.md#explore-an-atlas).
+
+### Two atlas references and saved reviews (2026-12-16)
+
+The local MNI152 a2009s surface and source grid gave a review key of `84ba98decde4e2d9b07c4a285f426ac41eb9270511990fc2f1eb82697b527411`. The same nearest-to-mean rule gave right G_front_inf-Triangul (label 14, vertex 118279, model RAS 58.39, 33.66, 8.62 mm) and left G_front_middle (label 15, vertex 49688, model RAS -37.44, 33.11, 38.01 mm). These are software demonstration choices. The second parcel spans more than the rostral region used in DK40. A distance to either atlas reference does not measure clinical accuracy.
+
+A native Windows run with a temporary Physician account added two a2009s points and one DK40 point. It checked saving the first note, editing it, saving the whole view and reopening both from the study and directly from the same folder. Switching back to DK40 recovered its separate note. The v3 JSON round trip matched the entries. The rendered PDF separated straight-line distances to the preceding entry from those to each guided point's atlas reference. An unrestricted point has no study reference. These checks used the local template and synthetic notes.
