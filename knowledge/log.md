@@ -1,5 +1,12 @@
 # Knowledge Update Log
 
+## 2026-12-16
+
+- [EXP-012](experiments/workbench-atlas-ui.md) adds the a2009s geometric examples, reference distances and multi-atlas review persistence checks.
+- [EXP-012](experiments/workbench-atlas-ui.md) records the single-step transfer of manual study points into Anatomy review.
+- Added [aphasia and depression reading notes](references/anatomical-localization-studies.md) and template-only exercise results in [EXP-012](experiments/workbench-atlas-ui.md).
+- [EXP-012](experiments/workbench-atlas-ui.md) records linked slice markers, area and distance checks, v3 review restoration and native PDF capture.
+
 ## 2026-12-15
 
 - [EXP-012](experiments/workbench-atlas-ui.md) documents the guided Anatomy review panel, atlas controls and technical PDF checks.

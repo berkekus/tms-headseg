@@ -17,7 +17,7 @@ def review_record(entries):
         for i, (a, b) in enumerate(zip(entries, entries[1:]), 1)
     ]
     return {
-        "schema": "module-b-demo-v2", "frame": "model RAS (mm)",
+        "schema": "anatomy-review-v3", "model_key": entries[0]["model_key"], "frame": "model RAS (mm)",
         "units_assumed": entries[0]["units_assumed"],
         "atlas": entries[0]["atlas"], "source": entries[0]["source"],
         "fmri_used": False, "clinical_use": False,
@@ -43,7 +43,7 @@ def wrapped(text, font, width, device):
     return lines
 
 
-def print_report(writer, record):
+def print_report(writer, record, snapshot=None):
     writer.setTitle("Anatomy review | MRI Workbench")
     writer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
     writer.setResolution(120)
@@ -110,15 +110,20 @@ def print_report(writer, record):
         pages = [[]]
         used = 0
         for i, entry in enumerate(entries):
-            names = wrapped(entry["name"], font(16, True), 280, writer)
+            name = entry["name"]
+            if entry.get("study_example"):
+                name = f"{entry['study_example']} example / {name}"
+            names = wrapped(name, font(16, True), 280, writer)
             notes = wrapped(entry["note"], font(15), 760, writer) if entry["note"] else []
-            height = 52 + len(names)*23 + (len(notes)*22 + 14 if notes else 0)
+            height = 76 + len(names)*23 + (len(notes)*22 + 14 if notes else 0)
             if used + height > 805 and pages[-1]:
                 pages.append([])
                 used = 0
             pages[-1].append((i, names, notes, height))
             used += height
 
+        include_image = snapshot is not None and not snapshot.isNull()
+        total_pages = len(pages) + int(include_image)
         for page, rows in enumerate(pages, 1):
             if page > 1 and not writer.newPage():
                 raise OSError("Could not create a report page.")
@@ -138,7 +143,7 @@ def print_report(writer, record):
             band(62, 335, 876, 45, ink)
             label(76, 345, "ID", 15, "#ffffff", True)
             label(132, 345, "Region / method", 15, "#ffffff", True)
-            for x, title in ((522, "R"), (644, "A"), (766, "S"), (922, "Distance")):
+            for x, title in ((506, "R"), (597, "A"), (688, "S"), (798, "Previous"), (922, "Reference")):
                 label(x, 345, title, 15, "#ffffff", True, True)
             y = 380
             for i, names, notes, height in rows:
@@ -149,12 +154,18 @@ def print_report(writer, record):
                     label(132, y+12+j*23, line, 16, ink, True)
                 method = "Surface click" if entry["method"] == "surface_click" else "Vertex mean"
                 label(132, y+12+len(names)*23, f"{method}   /   label {entry['label_index']}", 14, muted)
-                for x, value in zip((522, 644, 766), entry["ras_mm"]):
+                area = f"Region surface {entry['area_mm2']:,.1f} mm\u00b2"
+                if entry["opposite_mm2"] is not None:
+                    area += f"    /    Opposite side {entry['opposite_mm2']:,.1f} mm\u00b2"
+                label(132, y+36+len(names)*23, area, 15, teal)
+                for x, value in zip((506, 597, 688), entry["ras_mm"]):
                     label(x, y+12, f"{value:.2f}", 17, ink, right=True)
                 distance = record["distances"][i-1]["straight_line_mm"] if i else None
-                label(922, y+12, f"{distance:.2f}" if i else "-", 17, teal, True, True)
+                label(798, y+12, f"{distance:.2f}" if i else "-", 17, teal, True, True)
+                ref = entry.get("reference_distance_mm")
+                label(922, y+12, f"{ref:.2f}" if ref is not None else "-", 17, teal, True, True)
                 if notes:
-                    base = y + 45 + len(names)*23
+                    base = y + 69 + len(names)*23
                     label(76, base, "Note", 15, teal, True)
                     for j, line in enumerate(notes):
                         label(132, base+j*22, line, 15, muted)
@@ -164,29 +175,51 @@ def print_report(writer, record):
                 projections()
             band(62, 1201, 876, 1, "#b9cdd7")
             label(62, 1214, "Measurement conventions", 16, teal, True)
-            label(62, 1243, "R / A / S = right, anterior, superior. Distance is the straight line from the preceding ID.", 15, muted)
-            label(62, 1268, "A vertex mean averages the region vertices and may fall outside the cortical surface.", 15, muted)
+            label(62, 1243, "R / A / S = right, anterior, superior. Previous = straight-line distance to the preceding ID (mm).", 15, muted)
+            label(62, 1268, "Reference = straight-line distance to the study parcel\u2019s geometric example (mm). No clinical optimum.", 15, muted)
             warnings = []
             if record["units_assumed"]:
                 warnings.append("Assumed mm. Scale unverified.")
             if record["source"] == "E4_prediction":
                 warnings.append("E4 regions and estimated sides are unvalidated.")
-            label(62, 1294, "  ".join(warnings), 15, "#885219", True)
+            if warnings:
+                label(62, 1294, "  ".join(warnings), 15, "#885219", True)
+            else:
+                label(62, 1294, "A vertex mean can fall outside the cortical surface. A dash indicates no comparison.", 15, muted)
             band(62, 1330, 876, 2, teal)
             label(62, 1342, "Anatomy only. No fMRI analysis or clinical targeting.", 15, muted)
-            label(938, 1342, f"{page}  /  {len(pages)}", 15, ink, True, True)
+            label(938, 1342, f"{page}  /  {total_pages}", 15, ink, True, True)
+        if include_image:
+            if not writer.newPage():
+                raise OSError("Could not create a 3D report page.")
+            painter.setWindow(0, 0, 1000, 1414)
+            band(0, 0, 1000, 9, teal)
+            label(62, 44, "MRI WORKBENCH    /    SURFACE VIEW", 15, teal, True)
+            label(938, 44, stamp, 15, muted, right=True)
+            label(62, 90, f"{record['atlas']}   /   3D review", 33, ink, True)
+            scale = min(876 / snapshot.width(), 860 / snapshot.height())
+            w, h = snapshot.width()*scale, snapshot.height()*scale
+            painter.drawImage(QRectF((1000-w)/2, 168, w, h), snapshot)
+            y = 205 + h
+            label(62, y, "View at export", 22, ink, True)
+            label(62, y+45, "The camera and visible layers match the active view. Hidden or occluded points may be absent.", 15, muted)
+            label(62, y+75, "Projected lines show straight distances between 3D positions and can cross hidden surfaces.", 15, muted)
+            label(62, y+105, "Surface area assigns one third of each triangle to each vertex. Opposite sides match by atlas name.", 15, muted)
+            band(62, 1330, 876, 2, teal)
+            label(62, 1342, "Anatomy only. No fMRI analysis or clinical targeting.", 15, muted)
+            label(938, 1342, f"{total_pages}  /  {total_pages}", 15, ink, True, True)
     finally:
         painter.end()
 
 
-def write_review(path, entries, pdf=False):
+def write_review(path, entries, pdf=False, snapshot=None):
     record = review_record(entries)
     output = QSaveFile(str(Path(path)))
     if not output.open(QIODevice.OpenModeFlag.WriteOnly):
         raise OSError(output.errorString())
     if pdf:
         writer = QPdfWriter(output)
-        print_report(writer, record)
+        print_report(writer, record, snapshot)
         del writer
         if output.size() == 0:
             raise OSError("No PDF data was written.")

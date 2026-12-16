@@ -10,6 +10,8 @@ generated:
 
 # Source Catalog
 
+- [Structural MRI localization studies](anatomical-localization-studies.md) records seven references for the two template exercises, accessed 2026-12-16.
+
 ## User-supplied Physician demo reference (2026-11-20)
 
 - Filename: `mri-workbench-save-and-resume-smooth.mp4`; user supplied the local Downloads path explicitly after remote materialization failed.
