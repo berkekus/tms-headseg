@@ -4,6 +4,8 @@ The **AI segmentation** tab creates a new prediction using the selected model ve
 
 ## E5 for both workspaces
 
+[Workbench Standard](../../packaging/standard/README.md) selects the bundled E5 model on first use. In Physician, go directly to step 4. The following setup steps apply to source installations.
+
 1. In **Technical Team → AI segmentation**, select **E5**. In **Model setup**, choose the parent folder containing `plans.json`, `dataset.json` and `fold_1/checkpoint_final.pth`. Use the existing inference Python. Keep the model and results outside Git.
 2. For a test run, choose a T1 NIfTI with millimetre units and a writable results folder. Select **Run test E5 segmentation**. The loader checks Dataset005_E5DKT, nnUNetTrainer_E5FineTune, epoch 100, fold 1, 37 output heads and the exact DKT31 mapping. Only the final checkpoint path is read.
 3. Select **Save for Physician workspace** to set the workstation model. Saved settings take priority over local defaults. E1 and E2 remain available. E3 and E4 stay technical only.

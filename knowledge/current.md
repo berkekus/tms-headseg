@@ -45,7 +45,7 @@ The local MNI152 demo supports DK40 and a2009s. Both workspaces now separate tis
 
 **E5 result (measured 2026-12-22).** Both 100-epoch folds trained on Colab. K1 chose fold 1 (fold 0 had higher NKI-TRT-20 region agreement but missed the tissue threshold, 0.886 against 0.902). Fold 1, run once on OASIS-TRT-20, met all five accepted switch thresholds: region agreement 88.0% (E4 81.2%, needed 83.2%), precentral Dice 0.828, side 99.4%, tissue Dice 0.908 on E4's 16 validation subjects, 20 of 20 subjects above E4 ([EXP-013](experiments/e5-dkt31-finetune.md)). By the accepted rule E5 replaces E4 as the region model.
 
-**Workbench.** Both roles can now use E5 fold 1 final weights. The local GU011 run and DKT31 viewer checks are recorded in [EXP-012](experiments/workbench-atlas-ui.md#e5-desktop-integration-check--2026-12-22). E4 remains available for technical comparisons. Model freeze and anatomical testing for physician use remain open.
+**Workbench.** The [Standard installer](../packaging/standard/README.md) bundles E5 and its CPU runtime. The Apple Silicon DMG passed local startup and model loading. Windows installer testing remains open. Both roles can now use E5 fold 1 final weights. The local GU011 run and DKT31 viewer checks are recorded in [EXP-012](experiments/workbench-atlas-ui.md#e5-desktop-integration-check--2026-12-22). E4 remains available for technical comparisons. Model freeze and anatomical testing for physician use remain open.
 
 ## Functional map intake — 2026-12-09
 

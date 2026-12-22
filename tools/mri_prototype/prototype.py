@@ -30,6 +30,7 @@ from visual_theme import apply_light_theme, center_page_content, centered_page, 
 from headmodel.build_model import build_model
 from physician_workspace import PhysicianWorkspace
 from workspace_login import SignIn, show_account_form, STORE_ERRORS
+from bundled_e5 import standard_root, with_standard_model
 from workspace_store import ROLES, WorkspaceStore
 
 
@@ -490,7 +491,7 @@ class Window(LauncherWindow):
             self.configure_workspace(header, layout)
 
     def configure_workspace(self, header, layout):
-        setup = self.store.setup(self.account)
+        setup = with_standard_model(self.store.setup(self.account), standard_root())
         physician = self.account.role == "physician"
         if physician:
             self.inference.python.clear()

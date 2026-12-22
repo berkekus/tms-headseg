@@ -2,6 +2,10 @@
 
 A local PySide6 desktop tool for inspecting NIfTI MRI, reopening SimNIBS head models and exported project models, displaying E1/E2/E3/E4/E5 predictions, viewing tissue surfaces in 3D, exporting a model, and launching installed CHARM. E3 and E4 inference are available to Technical Team only; E4 and E5 results also color brain regions in 3D without charm. It imports the `tools/charm_gui` window and runner and the `tools/headmodel` geometry package, and reuses `tools/e1_training/surface_view.py` for display geometry; keep those sibling folders together.
 
+## Standard installation
+
+[Workbench Standard](../../packaging/standard/README.md) includes the E5 fold 1 CPU runtime. Install the application, sign in as Physician, open a T1 MRI and select **Build 3D view · E5**. No model folder, Python environment or internet connection is needed for this operation. The following instructions are for source installations.
+
 ## Run
 
 After the initial Windows setup below, double-click **Open MRI Workbench.vbs** in

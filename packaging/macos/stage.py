@@ -6,6 +6,10 @@ source = Path(__file__).resolve().parents[2] / "tools/mri_prototype"
 target = Path(sys.argv[1])
 target.mkdir()
 home = 'Path.home() / "Library/Application Support/MRI Workbench Trial"'
+standard = "--standard" in sys.argv
+if standard:
+    home = 'Path.home() / "MRI Workbench Standard"'
+    (target / "standard.marker").write_text("E5 fold 1")
 for module in source.glob("*.py"):
     if module.name.startswith("test_"):
         continue
@@ -23,6 +27,9 @@ for module in source.glob("*.py"):
         code = code.replace('app.setApplicationName("MRI Workbench")',
                             'app.setApplicationName("MRI Workbench Trial")')
         code = code.replace(marker, marker + '\n        from bundle_check import check\n        check(app, Window)')
+    if standard:
+        code = code.replace('app.setApplicationName("MRI Workbench Trial")',
+                            'app.setApplicationName("MRI Workbench Standard")')
     if "Path(__file__).resolve().parents[" in code:
         raise RuntimeError(f"Unresolved source tree dependency in {module.name}")
     (target / module.name).write_text(code)

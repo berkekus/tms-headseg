@@ -16,6 +16,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "charm_gui"))
 from runner import Runner
+from bundled_e5 import runtime, standard_root
 
 DEMO = Path(__file__).resolve().parents[1] / "e1_training/demo.py"
 
@@ -27,7 +28,11 @@ def checkpoint_path(experiment):
 def validate_model_files(python, model, experiment="E1"):
     if not python.is_file() or (sys.platform != "win32" and not os.access(python, os.X_OK)):
         raise ValueError("Choose the inference environment's Python executable (nnU-Net 2.8.1, torch 2.6.0).")
-    if not DEMO.is_file():
+    root = standard_root()
+    if root and experiment == "E5":
+        if python != runtime(root) or model != root / "model" or not (root / "worker.py").is_file():
+            raise ValueError("Bundled E5 is incomplete. Reinstall MRI Workbench.")
+    elif not DEMO.is_file():
         raise ValueError("Keep tools/e1_training beside the desktop prototype.")
     for name in ("plans.json", "dataset.json", checkpoint_path(experiment)):
         if not (model / name).is_file():
@@ -69,7 +74,11 @@ class InferenceJob:
         return self.output / f"{self.subject}.desktop.json"
 
     def command(self):
-        return [str(self.python), "-u", str(DEMO), "predict", "--model", str(self.model),
+        root = standard_root()
+        prefix = [str(self.python), "-u", str(DEMO)]
+        if root and self.experiment == "E5":
+            prefix = [str(runtime(root)), "-I", "-B", "-u", str(root / "worker.py")]
+        return prefix + ["predict", "--model", str(self.model),
                 "--mri", str(self.mri), "--out", str(self.run_dir), "--device", self.device] + (
                     [] if self.tta else ["--disable-tta"]) + (
                     ["--experiment", self.experiment] if self.experiment in ("E2", "E3", "E4", "E5") else [])

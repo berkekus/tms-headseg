@@ -98,6 +98,46 @@ class WorkspaceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Technical"):
             technical.validate_physician_setup({"experiment": "E4", "models": {}})
 
+    def test_standard_install_finds_e5_in_both_roles_without_setup(self):
+        from bundled_e5 import FILES, runtime
+        from inference_runner import InferenceJob
+        root = self.root / "Moved Workbench" / "E5"
+        for item in [runtime(root), root / "worker.py", *(root / "model" / name for name in FILES)]:
+            item.parent.mkdir(parents=True, exist_ok=True)
+            item.touch()
+        runtime(root).chmod(0o755)
+        with (patch("prototype.standard_root", return_value=root),
+              patch("inference_panel.standard_root", return_value=root),
+              patch("inference_runner.standard_root", return_value=root),
+              patch("inference_panel.InferencePanel.read_local_defaults", return_value=None)):
+            for account in (self.technical, self.physician):
+                window = Window(self.store, account)
+                self.addCleanup(window.close)
+                panel = window.inference
+                self.assertEqual(panel.experiment.currentText(), "E5")
+                self.assertEqual(panel.python.text(), str(runtime(root)))
+                self.assertEqual(panel.model.text(), str(root / "model"))
+                self.assertFalse(panel.setup_button.isChecked())
+                self.assertFalse(panel.mri.text())
+                self.assertEqual(panel.device.currentData(), "cpu")
+                if account == self.physician:
+                    self.assertIn("E5", window.physician.build_button.text())
+            job = InferenceJob(runtime(root), root / "model", self.root / "input.nii",
+                               self.root, "test", experiment="E5")
+            self.assertEqual(job.command()[:5], [str(runtime(root)), "-I", "-B", "-u", str(root / "worker.py")])
+            self.assertIsNone(self.store.setup(self.physician))
+
+    def test_standard_install_resolves_saved_paths_after_move(self):
+        from bundled_e5 import runtime, with_standard_model
+        saved = {"experiment": "E5", "python": "/old", "models": {"E5": "/old", "E1": "/other"},
+                 "output": "saved"}
+        setup = with_standard_model(saved, self.root)
+        self.assertEqual(setup["python"], str(runtime(self.root)))
+        self.assertEqual(setup["models"]["E5"], str(self.root / "model"))
+        self.assertEqual(setup["output"], "saved")
+        self.assertEqual(saved["models"]["E5"], "/old")
+        self.assertEqual(with_standard_model(dict(saved, experiment="E1"), self.root)["python"], "/old")
+
     def test_e5_final_fold_is_shared_with_physician_without_test_mri(self):
         technical = Window(self.store, self.technical)
         self.addCleanup(technical.close)

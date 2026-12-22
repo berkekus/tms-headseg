@@ -28,7 +28,8 @@ for scale in [1,2] {
  arrow.lineJoinStyle = .round
  color(0x087f97).setStroke()
  arrow.stroke()
- title("DENEME SÜRÜMÜ    /    \(CommandLine.arguments[1])    /    APPLE SILICON",11,381,.semibold,0x426782)
+ let edition = CommandLine.arguments.last == "standard" ? "E5 STANDART" : "DENEME SÜRÜMÜ"
+ title("\(edition)    /    \(CommandLine.arguments[1])    /    APPLE SILICON",11,381,.semibold,0x426782)
  let name = scale == 1 ? "Install.png" : "Install@2x.png"
  try rep.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:name))
 }

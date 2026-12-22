@@ -1,0 +1,11 @@
+torch==2.6.0
+torchvision==0.21.0
+nnunetv2==2.8.1
+dynamic-network-architectures==0.4.4
+numpy==1.26.4
+nibabel==5.4.2
+scipy==1.17.1
+matplotlib==3.11.2
+scikit-image==0.26.0
+plotly==7.1.0
+meshio>=5.3,<6

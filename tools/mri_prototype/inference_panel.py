@@ -6,6 +6,8 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sys
+
+from bundled_e5 import standard_root, runtime as e5_runtime
 import time
 import uuid
 
@@ -171,6 +173,20 @@ class InferencePanel(QWidget):
         self.model_paths[self.selected_experiment] = self.model.text()
         self.selected_experiment = experiment
         self.model.setText(self.model_paths[experiment])
+        root = standard_root()
+        if root:
+            bundled = experiment == "E5"
+            for field in (self.python, self.model):
+                self.setup_form.setRowVisible(field.parentWidget(), not bundled)
+            self.device.setEnabled(not bundled)
+            if bundled:
+                self.python.setText(str(e5_runtime(root)))
+                self.model.setText(str(root / "model"))
+                self.device.setCurrentIndex(self.device.findData("cpu"))
+                self.setup_button.setChecked(False)
+            elif self.python.text() == str(e5_runtime(root)):
+                self.python.clear()
+                self.setup_button.setChecked(True)
         label = "Run test" if self.workstation_output is not None else "Create"
         self.run_button.setText(f"{label} {experiment} segmentation")
         self.assume_mm.setEnabled(experiment == "E1")

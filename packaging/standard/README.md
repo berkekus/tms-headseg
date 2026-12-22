@@ -1,0 +1,24 @@
+# MRI Workbench Standard with E5
+
+Use a single native installer per computer. On Apple Silicon open the DMG and drag MRI Workbench Standard to Applications. On Windows x64 run the Setup EXE. The app contains the verified E5 fold 1 final checkpoint, plans, dataset and a private CPU Python runtime. No additional downloads are needed to run E5. Keep the entire app together.
+
+Sign in with a local Physician account, open a T1 NIfTI in millimetres and choose **Build 3D view · E5**. Results go to user storage. The first local account and role setup still apply. Technical Team can choose an external E1 or E2 explicitly. Standard resolves E5 relative to the installed app on each start, including after moving it. CHARM and E1 through E4 are separate. The older Trial viewer does not include E5.
+
+This research build has no clinical validation. The Mac build uses an ad hoc signature and has no notarization. The Windows installer is unsigned. Review distribution permissions, signing, target hardware and site acceptance before deployment.
+
+## Build from the source root
+
+Use Python 3.14 and uv on the target architecture. macOS needs Xcode command line tools. Windows needs Inno Setup 6. Use a fresh build environment. The build machine needs internet for dependencies.
+
+```sh
+python -m pip install uv==0.11.8 pyinstaller==6.22.3 -r tools/mri_prototype/requirements.txt
+# macOS only
+python -m pip install dmgbuild==2.0.0
+# Create the three-file archive once from the reviewed model directory
+python packaging/standard/payload.py --archive /path/to/model outputs/E5-fold1.zip
+python packaging/standard/build.py outputs/E5-fold1.zip
+```
+
+The build checks the SHA-256 of each file against [the allowlist](../../tools/mri_prototype/bundled_e5.py). Only the three named files enter the archive. Keep weights, user settings, scans and build products outside Git. Outputs go to `outputs/standard`. Use the installer and its SHA-256 file. The build folder is disposable.
+
+For CI, provide the same `E5-fold1.zip` as an approved release asset on tag `e5-fold1`. The [workflow](../../.github/workflows/standard-e5.yml) runs manually on the default branch or for a `workbench-standard-v*` tag. It checks the mounted Mac app or installs, tests and removes the Windows app on a fresh runner. Local Windows builds check the staged app without changing installed applications. Each job retains a separate installer and checksum artifact. The application never connects to GitHub to obtain weights.
