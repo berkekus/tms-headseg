@@ -1284,6 +1284,9 @@ class Window(LauncherWindow):
             event.ignore()
             return
         super().closeEvent(event)
+        if event.isAccepted() and hasattr(self, "updates") and not self.updates.before_close():
+            event.ignore()
+            return
         if event.isAccepted():
             if self.batch is not None:
                 self.batch.shutdown()

@@ -56,6 +56,28 @@ def mac_image(app, version):
     return image
 
 
+def check_windows_restart(installer, installed):
+    """Use only the disposable runner installation. Never close other Workbench processes."""
+    with subprocess.Popen([sys.executable, "-c", "import time; time.sleep(2)"]) as previous:
+        run(installer, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/NOCLOSEAPPLICATIONS",
+            "/NOICONS", f"/DIR={installed}", f"/WORKBENCHPID={previous.pid}", timeout=420)
+    env = dict(os.environ, WORKBENCH_TEST_EXE=str(installed / (NAME + ".exe")))
+    run("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", """
+        $ErrorActionPreference = 'Stop'
+        for ($i=0; $i -lt 30; $i++) {
+            $apps = Get-Process -Name 'MRI Workbench Standard' -ErrorAction SilentlyContinue |
+                Where-Object { $_.Path -eq $env:WORKBENCH_TEST_EXE }
+            if ($apps) {
+                Write-Host 'Updated Workbench restarted from the expected folder'
+                $apps | Stop-Process -Force
+                exit 0
+            }
+            Start-Sleep -Seconds 1
+        }
+        throw 'Installer did not relaunch Workbench'
+    """, env=env, timeout=60)
+
+
 def windows_installer(app, version):
     iscc = shutil.which("iscc") or Path(os.environ["ProgramFiles(x86)"]) / "Inno Setup 6/ISCC.exe"
     run(iscc, f"/DSourceDir={app}", f"/DVersion={version}", f"/O{Path.cwd()}", HERE / "standard.iss")
@@ -69,6 +91,8 @@ def windows_installer(app, version):
         run(installer, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/NOICONS", f"/DIR={installed}")
         try:
             check(installed, version)
+            check_windows_restart(installer, installed)
+            check(installed, version)
         finally:
             run(installed / "unins000.exe", "/VERYSILENT", "/NORESTART")
     return installer
@@ -77,7 +101,7 @@ def windows_installer(app, version):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("archive", type=Path)
-    parser.add_argument("--version", default="0.2.1")
+    parser.add_argument("--version", default="0.2.2")
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", args.version):
         parser.error("Expected a numeric version like 0.2.0")

@@ -2,7 +2,7 @@ name: Build Workbench Standard for Windows from the Mac release
 on:
   workflow_dispatch:
   push:
-    branches: ["codex/e5-standard-installer"]
+    branches: ["codex/e5-standard-installer", "codex/workbench-in-app-updates"]
     tags: ["workbench-standard-v0.2.0"]
 permissions:
   contents: read
@@ -41,6 +41,11 @@ jobs:
           }
           if ($LASTEXITCODE -ne 0) { throw "Missing Mac installer" }
           python packaging/standard/from_dmg.py outputs outputs/E5-fold1.zip
+      - name: Test update decisions and download integrity
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python -m unittest discover -s tools/mri_prototype -p "test_*update*.py" -v
       - name: Build and test the installed copy
         run: python packaging/standard/build.py outputs/E5-fold1.zip
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

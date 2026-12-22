@@ -18,3 +18,33 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdi
 
 [Icons]
 Name: "{autoprograms}\MRI Workbench Standard"; Filename: "{app}\MRI Workbench Standard.exe"
+
+[Run]
+Filename: "{app}\MRI Workbench Standard.exe"; Flags: nowait; Check: IsWorkbenchUpdate
+
+[Code]
+function OpenProcess(Access: LongWord; Inherit: Boolean; PID: LongWord): THandle;
+  external 'OpenProcess@kernel32.dll stdcall';
+function WaitForSingleObject(Process: THandle; Timeout: LongWord): LongWord;
+  external 'WaitForSingleObject@kernel32.dll stdcall';
+function CloseHandle(Handle: THandle): Boolean;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+function IsWorkbenchUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:WORKBENCHPID|}') <> '';
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Process: THandle;
+begin
+  Result := '';
+  if not IsWorkbenchUpdate then Exit;
+  Process := OpenProcess($00100000, False, StrToInt(ExpandConstant('{param:WORKBENCHPID|0}')));
+  if Process <> 0 then begin
+    if WaitForSingleObject(Process, 60000) <> 0 then
+      Result := 'Close MRI Workbench and try again.';
+    CloseHandle(Process);
+  end;
+end;

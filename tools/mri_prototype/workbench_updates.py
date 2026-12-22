@@ -1,4 +1,4 @@
-"""Optional Standard-only release checks. Never run a downloaded installer."""
+"""Standard update checks and user-approved installation."""
 import json
 import re
 import sys
@@ -9,6 +9,7 @@ from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequ
 from PySide6.QtWidgets import QMenu, QMessageBox, QPushButton
 
 from visual_theme import ASSETS
+from update_installer import InstallerDownload, signed_installer
 
 # The Standard staging step substitutes the installer version here.
 INSTALLED_VERSION = None
@@ -52,6 +53,8 @@ class UpdateButton(QPushButton):
         self.network.finished.connect(self.finished)
         self.reply = None
         self.dismissed = None
+        self.transfer = None
+        self.install_requested = False
         self.options = QMenu(self)
         self.setMenu(self.options)
         self.manual = account_menu.addAction("Check for updates…", self.check_manual)
@@ -81,7 +84,7 @@ class UpdateButton(QPushButton):
         self.check(True)
 
     def check(self, interactive=False):
-        if self.reply or not (interactive or self.automatic.isChecked()):
+        if self.transfer or self.reply or not (interactive or self.automatic.isChecked()):
             return
         self.interactive = interactive
         self.manual.setEnabled(False)
@@ -109,8 +112,10 @@ class UpdateButton(QPushButton):
                     or reply.attribute(QNetworkRequest.Attribute.HttpStatusCodeAttribute) != 200
                     or reply.bytesAvailable() > MAX_BYTES):
                 raise ValueError("Release check failed")
-            release = available_release(json.loads(bytes(reply.readAll())), self.installed, sys.platform)
-        except (KeyError, TypeError, ValueError, RecursionError):
+            data = json.loads(bytes(reply.readAll()))
+            release = available_release(data, self.installed, sys.platform)
+            installer = signed_installer(data, release[1]) if release else None
+        except (KeyError, TypeError, ValueError, OverflowError, RecursionError, StopIteration):
             if self.interactive:
                 self.message("Could not check for updates. Try again later.")
             return
@@ -124,13 +129,79 @@ class UpdateButton(QPushButton):
             self.dismissed = None
         if version == self.dismissed:
             return
+        self.release = release
+        self.installer = installer
+        self.offer()
+
+    def offer(self):
+        version, download, notes = self.release
+        self.setText("Update available")
         self.setToolTip(f"Update MRI Workbench from v{self.installed} to v{version}")
         self.options.clear()
-        self.options.addAction(f"Download v{version}", lambda: self.open_link(download))
+        if self.installer:
+            self.options.addAction(f"Download v{version} in Workbench", self.start_download)
+        else:
+            self.options.addAction(f"Download v{version} in browser", lambda: self.open_link(download))
         self.options.addAction("Release notes", lambda: self.open_link(notes))
         self.options.addSeparator()
         self.options.addAction("Remind me later", lambda: self.dismiss(version))
+        self.manual.setEnabled(True)
         self.show()
+
+    def start_download(self):
+        try:
+            transfer = InstallerDownload(self, self.installer)
+        except OSError:
+            self.message("Could not create a temporary download. Check available storage.")
+            return
+        self.transfer = transfer
+        self.manual.setEnabled(False)
+        self.options.clear()
+        self.options.addAction("Cancel download", lambda: transfer.cancel())
+        self.setText("Downloading 0%")
+        self.setToolTip("Downloading the update. Click to cancel.")
+        transfer.progress.connect(self.progress)
+        transfer.failed.connect(self.failed)
+        transfer.ready.connect(self.ready)
+        transfer.start()
+
+    def progress(self, percent):
+        self.setText(f"Downloading {percent}%")
+
+    def failed(self, reason):
+        self.transfer.deleteLater()
+        self.transfer = None
+        self.offer()
+        if reason:
+            self.message(reason)
+
+    def ready(self):
+        self.setText("Restart to update")
+        self.setToolTip(f"v{self.release[0]} is verified and ready to install.")
+        self.options.clear()
+        self.options.addAction("Install and restart", self.restart)
+        self.options.addAction("Release notes", lambda: self.open_link(self.release[2]))
+        self.options.addAction("Discard download", lambda: self.transfer.cancel())
+
+    def restart(self):
+        window = self.window()
+        if window.busy:
+            self.message("Finish the current study operation before restarting.")
+            return
+        self.install_requested = True
+        if not window.close():
+            self.install_requested = False
+
+    def before_close(self):
+        if self.install_requested:
+            try:
+                self.transfer.launch(self.release[0])
+            except (OSError, ValueError) as error:
+                self.message(f"Could not start the update. {error}")
+                return False
+        elif self.transfer:
+            self.transfer.cancel()
+        return True
 
     def open_link(self, url):
         if not QDesktopServices.openUrl(QUrl(url)):
