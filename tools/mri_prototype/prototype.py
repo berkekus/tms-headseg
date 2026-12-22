@@ -21,7 +21,7 @@ from viewer import SlicePanel, label_color, display_voxel
 from volume import load_functional_map, load_labels, load_volume
 from model import load_e1_model, load_model, load_predicted_regions
 from mesh_viewer import MeshView, configure_surface_format
-from inference_panel import InferencePanel
+from inference_panel import InferencePanel, PHYSICIAN_MODELS
 from inference_runner import validate_model_files, validate_output_folder
 from batch_panel import BatchPanel
 from visual_theme import DisplayControls, dismiss_button, notice_icon, style_notice_icon, set_message, ValueSlider, NumberField, RowCheckBox
@@ -495,7 +495,7 @@ class Window(LauncherWindow):
         if physician:
             self.inference.python.clear()
             self.inference.model.clear()
-            self.inference.model_paths = {"E1": "", "E2": ""}
+            self.inference.model_paths = dict.fromkeys(PHYSICIAN_MODELS, "")
             if setup is None:
                 setup = self.local_physician_setup()
         if not physician:
@@ -540,15 +540,15 @@ class Window(LauncherWindow):
     def validate_physician_setup(self, setup):
         experiment = setup.get("experiment")
         if experiment in ("E3", "E4"):
-            raise ValueError(f"{experiment} is Technical Team only. Keep E1 or E2 for Physician workspace.")
+            raise ValueError(f"{experiment} is Technical Team only. Keep E1, E2 or E5 for Physician workspace.")
         models = setup.get("models")
-        if experiment not in ("E1", "E2") or not isinstance(models, dict):
+        if experiment not in PHYSICIAN_MODELS or not isinstance(models, dict):
             raise ValueError("Choose a segmentation model version.")
         runtime, weights = setup.get("python"), models.get(experiment)
         if not isinstance(runtime, str) or not runtime.strip() or not isinstance(weights, str) or not weights.strip():
             raise ValueError("Choose Inference Python and a Trained model folder in Model setup.")
         model = Path(weights).expanduser()
-        validate_model_files(Path(runtime).expanduser(), model)
+        validate_model_files(Path(runtime).expanduser(), model, experiment)
         output = Path(setup["output"]).expanduser() if setup.get("output") else self.store.directory
         validate_output_folder(output, model)
 
@@ -566,7 +566,7 @@ class Window(LauncherWindow):
         if self.account is None or self.account.role != "technical" or self.busy:
             return
         settings = self.inference.workstation_defaults()
-        settings["models"] = {key: value for key, value in settings["models"].items() if key in ("E1", "E2")}
+        settings["models"] = {key: value for key, value in settings["models"].items() if key in PHYSICIAN_MODELS}
         settings.update(charm=self.charm.text().strip(), charm_output=self.output.text().strip())
         try:
             self.validate_physician_setup(settings)
@@ -755,7 +755,7 @@ class Window(LauncherWindow):
                       activity="Updating 3D surface detail and smoothing")
 
     def change_regions(self, atlas):
-        """Color charm's cortex with an atlas, or an E4 result's predicted regions, computed in the background;
+        """Color charm's cortex with an atlas, or an E4/E5 result's predicted regions, computed in the background;
         an empty atlas removes it."""
         model = self.head_model
         view = self.mesh_view
@@ -767,7 +767,7 @@ class Window(LauncherWindow):
             self.feedback.setText("Atlas off. Use Tissues to change the visible layers.")
             self.notifications.setCurrentWidget(self.ready_banner)
             return
-        predicted = model.kind == "e1" and model.regions_source is not None and atlas == "DK40"
+        predicted = model.kind == "e1" and model.regions_source is not None and atlas == view.predicted_atlas
         if not predicted and model.kind != "simnibs":
             view.sync_atlas()
             return
@@ -781,7 +781,7 @@ class Window(LauncherWindow):
         def loaded(prepared):
             view.switch_regions(*prepared)
             view.guide.atlas_loaded()
-            source = "E4 prediction" if predicted else atlas
+            source = f"{atlas} prediction" if predicted else atlas
             self.feedback.setText(f"{source} · {len(view.region_items)} regions. Select a name or click the brain.")
 
         def failed(_):
@@ -791,7 +791,7 @@ class Window(LauncherWindow):
 
         view.region_hint.setText(f"Loading {atlas}...")
         self.run_task(load, loaded, on_error=failed, inline=True, error_title="Could not show brain regions",
-                      recovery=("Check the E4 region files and retry." if predicted else
+                      recovery=("Check the predicted region files and retry." if predicted else
                                 "Check the model’s cortical surfaces and atlas files."),
                       activity="Loading brain regions")
 

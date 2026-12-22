@@ -98,6 +98,62 @@ class WorkspaceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Technical"):
             technical.validate_physician_setup({"experiment": "E4", "models": {}})
 
+    def test_e5_final_fold_is_shared_with_physician_without_test_mri(self):
+        technical = Window(self.store, self.technical)
+        self.addCleanup(technical.close)
+        panel = technical.inference
+        panel.experiment.setCurrentText("E5")
+        self.assertTrue(panel.save_workstation_button.isEnabled())
+        model = self.root / "e5-model"
+        (model / "fold_1").mkdir(parents=True)
+        for name in ("plans.json", "dataset.json", "fold_1/checkpoint_best.pth"):
+            (model / name).touch()
+        panel.python.setText(sys.executable)
+        panel.model.setText(str(model))
+        panel.workstation_output.setText(str(self.root))
+        with self.assertRaisesRegex(ValueError, "fold_1/checkpoint_final"):
+            technical.validate_physician_setup(panel.workstation_defaults())
+        (model / "fold_1/checkpoint_final.pth").touch()
+        technical.save_workstation_setup()
+        saved = self.store.setup(self.physician)
+        self.assertEqual(saved["experiment"], "E5")
+        self.assertFalse({"E3", "E4"}.intersection(saved["models"]))
+        doctor = Window(self.store, self.physician)
+        self.addCleanup(doctor.close)
+        self.assertEqual(doctor.inference.experiment.currentText(), "E5")
+        self.assertEqual(doctor.inference.model.text(), str(model))
+        self.assertFalse(doctor.inference.mri.text())
+
+    def test_physician_reopens_dkt31_prediction(self):
+        import json
+        from e1_training.demo import E5_LABELS
+        from test_e4_regions import synthetic_e4
+        tissues, labels = synthetic_e4()
+        mri, prediction = self.root / "T1.nii.gz", self.root / "prediction.nii.gz"
+        for path, data in ((mri, tissues * 10), (prediction, tissues),
+                           (self.root / "prediction_regions.nii.gz", labels)):
+            image = nib.Nifti1Image(data, np.eye(4))
+            image.header.set_xyzt_units("mm")
+            nib.save(image, path)
+        (self.root / "region_labels.json").write_text(json.dumps({"labels": E5_LABELS}))
+        with patch("mesh_viewer.MeshView.ensure_renderer"):
+            window = Window(self.store, self.physician)
+            self.addCleanup(window.close)
+            flow = window.physician
+            flow.source_loaded(flow.load_source(mri))
+            flow.inference_completed(SimpleNamespace(mri=mri, prediction=prediction, assume_mm=False))
+            self.wait_idle(window)
+            window.change_regions("DKT31")
+            self.wait_idle(window)
+            self.assertEqual(flow.view_state()["atlas"], "DKT31")
+            with patch.object(QInputDialog, "getText", return_value=("Cortex", True)):
+                flow.save_button.click()
+            reopened = Window(self.store, self.physician)
+            self.addCleanup(reopened.close)
+            reopened.physician.open_record(flow.study_id, mri)
+            self.wait_idle(reopened)
+            self.assertEqual(reopened.mesh_view.region_atlas.currentData(), "DKT31", reopened.feedback.text())
+
     def test_physician_save_excludes_technical_e3_path(self):
         technical = Window(self.store, self.technical)
         self.addCleanup(technical.close)
@@ -311,6 +367,7 @@ class WorkspaceTests(unittest.TestCase):
         technical.open_physician_setup()
         panel = technical.inference
         self.assertTrue(panel.setup_button.isChecked())
+        panel.experiment.setCurrentText("E1")  # This fixture supplies fold 0, regardless of workstation defaults.
         panel.python.setText(sys.executable)
         panel.model.setText(str(model))
         panel.workstation_output.setText(str(results_dir))

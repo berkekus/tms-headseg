@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
     QMenu, QMessageBox, QPushButton, QToolButton, QVBoxLayout, QWidget,
 )
 
-from model import DEFAULT_SURFACE_STEP, DEFAULT_SURFACE_SMOOTHING, load_e1_model, load_model
+from model import DEFAULT_SURFACE_STEP, DEFAULT_SURFACE_SMOOTHING, load_e1_model, load_model, load_predicted_regions
 from mesh_viewer import regions_module
 from volume import load_volume
 from visual_theme import set_message, centered_page, compact_action
@@ -81,7 +81,10 @@ class PhysicianWorkspace(QObject):
         bar.addWidget(self.study_label, 1)
         self.reconstruct_button = self.button("Create detailed head model…", self.create_head_model)
         self.build_button = self.button("Build 3D view", self.build, primary=True)
-        self.build_button.setToolTip("Build from the T1 MRI open in this study using the workstation model.")
+        experiment = window.inference.experiment.currentText()
+        self.build_button.setToolTip(f"Build from the open T1 MRI using {experiment}.")
+        if experiment == "E5":
+            self.build_button.setText("Build 3D view · E5")
         self.stop_button = self.button("Stop preparation", self.stop)
         self.review_button = self.button("View in 3D", lambda: window.tabs.setCurrentIndex(2), primary=True)
         self.window.mesh_view.save_point_button.setToolTip(
@@ -529,7 +532,12 @@ class PhysicianWorkspace(QObject):
                 raise ValueError("The source MRI or result differs from the saved study.")
             regions = None
             if state and state["atlas"]:
-                regions = regions_module().subject_regions(model.directory, state["atlas"])
+                if result["kind"] == "prediction":
+                    regions = load_predicted_regions(model)
+                    if regions.atlas != state["atlas"]:
+                        raise ValueError("Predicted regions differ from the atlas in the saved view.")
+                else:
+                    regions = regions_module().subject_regions(model.directory, state["atlas"])
             return model, regions, original
 
         def loaded(data):

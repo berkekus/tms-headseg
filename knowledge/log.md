@@ -2,7 +2,8 @@
 
 ## 2026-12-22
 
-- **E5 trained, tuned, tested** ([EXP-013](experiments/e5-dkt31-finetune.md)): both 100-epoch folds finished on Colab; tuning on NKI-TRT-20 favoured fold 0 (region agreement 89.1% against 88.2%), but fold 0's five-tissue Dice on E4's 16 validation subjects is 0.886 (needs 0.902; fold 1 0.908), so K1 chose fold 1. Fold 1 run once on OASIS-TRT-20: region agreement 88.0% (E4 81.2%), precentral Dice 0.828, side 99.4%, 20 of 20 subjects improved; all five accepted thresholds met. The written fold-choice rule was set aside and the deviation is recorded. Workbench and `demo.py` are not switched; the model freeze is undecided.
+- **E5 trained, tuned, tested** ([EXP-013](experiments/e5-dkt31-finetune.md)): both 100-epoch folds finished on Colab; tuning on NKI-TRT-20 favoured fold 0 (region agreement 89.1% against 88.2%), but fold 0's five-tissue Dice on E4's 16 validation subjects is 0.886 (needs 0.902; fold 1 0.908), so K1 chose fold 1. Fold 1 run once on OASIS-TRT-20: region agreement 88.0% (E4 81.2%), precentral Dice 0.828, side 99.4%, 20 of 20 subjects improved; all five accepted thresholds met. The written fold-choice rule was set aside and the deviation is recorded. The model freeze is undecided.
+- Recorded the E5 fold 1 desktop run, DKT31 output checks and both workspace paths in [EXP-012](experiments/workbench-atlas-ui.md).
 
 ## 2026-12-18
 

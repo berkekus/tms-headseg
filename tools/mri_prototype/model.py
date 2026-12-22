@@ -2,7 +2,7 @@
 
 Three sources open here: a SimNIBS m2m folder, an exported project model, and an E1 prediction.
 Their label numbers mean different tissues, so head and brain surfaces are found by role.
-An E4 prediction opens like E2 (tissues 0–5); its cortical regions sit next to it and color 3D view.
+An E4/E5 prediction opens like E2 (tissues 0–5); its cortical regions sit next to it and color 3D view.
 """
 
 from dataclasses import dataclass
@@ -25,7 +25,7 @@ E1_TISSUES = {label: (name, tuple(bytes.fromhex(COLORS[label][1:])))
               for label, name in enumerate(("Background", "Skin", "Skull", "CSF", "Gray matter", "White matter"))
               if label}
 
-# E4 run folders (tools/e1_training/demo.py): regions on the prediction grid, and their names.
+# E4/E5 run folders (tools/e1_training/demo.py): regions on the prediction grid, and their names.
 REGION_LABELS, REGION_NAMES = "prediction_regions.nii.gz", "region_labels.json"
 
 DEFAULT_SURFACE_STEP = 1
@@ -64,7 +64,7 @@ class HeadModel:
     export_source: tuple | None = None
     surface_step: int | None = None
     surface_smoothing: float = 0.0
-    regions_source: tuple | None = None   # (region labels, region names) of an E4 prediction
+    regions_source: tuple | None = None   # (region labels, region names) of an E4/E5 prediction
 
 
 def read_lut(path):
@@ -259,19 +259,19 @@ def load_e1_model(mri_path, prediction_path, assume_mm=False, surface_step=DEFAU
 
 
 def find_region_labels(prediction_path):
-    """(region labels, names) next to an E4 prediction, or None."""
+    """(region labels, names) next to an E4/E5 prediction, or None."""
     folder = Path(prediction_path).parent
     labels, names = folder / REGION_LABELS, folder / REGION_NAMES
     return (labels, names) if labels.is_file() and names.is_file() else None
 
 
 def load_predicted_regions(model):
-    """DK40 regions on the predicted brain surface of an E4 result (tools/brain_regions/volume_regions.py),
+    """DK40 or DKT31 regions on the predicted brain surface (tools/brain_regions/volume_regions.py),
     smoothed like its tissue surfaces."""
     import nibabel as nib
     from brain_regions import volume_regions
     if model.regions_source is None:
-        raise ValueError("This result has no predicted brain regions; run E4 to create them.")
+        raise ValueError("This result has no predicted brain regions; run E4 or E5 to create them.")
     labels_path, names_path = model.regions_source
     image = nib.load(str(labels_path))
     if image.shape != model.volume.source_shape or not np.allclose(image.affine, model.volume.source_affine, rtol=0, atol=1e-4):
@@ -279,8 +279,10 @@ def load_predicted_regions(model):
     values = np.asarray(image.dataobj)
     if not np.all(values == np.round(values)) or values.min() < 0:
         raise ValueError("Region labels must be non-negative integers.")
-    regions = volume_regions.regions_from_labels(values.astype(np.int64), image.affine,
-                                                 volume_regions.read_label_names(names_path),
+    names = volume_regions.read_label_names(names_path)
+    if volume_regions.predicted_atlas(names) == "DKT31" and values.max() >= 37:
+        raise ValueError("E5 predictions must contain only labels 0–36.")
+    regions = volume_regions.regions_from_labels(values.astype(np.int64), image.affine, names,
                                                  step=model.surface_step or 1)
     if model.surface_smoothing > 0:
         for hemi in regions.hemispheres:

@@ -20,12 +20,16 @@ from runner import Runner
 DEMO = Path(__file__).resolve().parents[1] / "e1_training/demo.py"
 
 
-def validate_model_files(python, model):
+def checkpoint_path(experiment):
+    return "fold_1/checkpoint_final.pth" if experiment == "E5" else "fold_0/checkpoint_final.pth"
+
+
+def validate_model_files(python, model, experiment="E1"):
     if not python.is_file() or (sys.platform != "win32" and not os.access(python, os.X_OK)):
         raise ValueError("Choose the inference environment's Python executable (nnU-Net 2.8.1, torch 2.6.0).")
     if not DEMO.is_file():
         raise ValueError("Keep tools/e1_training beside the desktop prototype.")
-    for name in ("plans.json", "dataset.json", "fold_0/checkpoint_final.pth"):
+    for name in ("plans.json", "dataset.json", checkpoint_path(experiment)):
         if not (model / name).is_file():
             raise ValueError(f"Completed model is missing {name}.")
 
@@ -68,16 +72,16 @@ class InferenceJob:
         return [str(self.python), "-u", str(DEMO), "predict", "--model", str(self.model),
                 "--mri", str(self.mri), "--out", str(self.run_dir), "--device", self.device] + (
                     [] if self.tta else ["--disable-tta"]) + (
-                    ["--experiment", self.experiment] if self.experiment in ("E2", "E3", "E4") else [])
+                    ["--experiment", self.experiment] if self.experiment in ("E2", "E3", "E4", "E5") else [])
 
     def validate(self):
-        if self.experiment not in ("E1", "E2", "E3", "E4"):
-            raise ValueError("Choose E1, E2, E3 or E4.")
+        if self.experiment not in ("E1", "E2", "E3", "E4", "E5"):
+            raise ValueError("Choose E1, E2, E3, E4 or E5.")
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", self.subject):
             raise ValueError("Use a fresh run ID with letters, digits, underscores or hyphens.")
         if self.device not in ("cpu", "cuda"):
             raise ValueError("Choose CPU or CUDA.")
-        validate_model_files(self.python, self.model)
+        validate_model_files(self.python, self.model, self.experiment)
         validate_output_folder(self.output, self.model)
         if os.path.lexists(self.run_dir) or os.path.lexists(self.record_path):
             raise ValueError("Run already exists; choose a fresh run ID.")
@@ -90,7 +94,7 @@ class InferenceJob:
                 or not any(int(image.header[k]) > 0 for k in ("qform_code", "sform_code"))):
             raise ValueError("MRI needs a finite coded spatial transform.")
         unit = image.header.get_xyzt_units()[0]
-        if self.experiment in ("E2", "E3", "E4") and unit != "mm":
+        if self.experiment in ("E2", "E3", "E4", "E5") and unit != "mm":
             raise ValueError(f"{self.experiment} requires MRI headers with known millimetre units for reversible RAS preparation.")
         if unit == "unknown" and not self.assume_mm:
             raise ValueError("MRI units are unknown. Explicitly enable the handoff mm assumption to use this original E1 MRI.")
@@ -134,7 +138,7 @@ class InferenceRunner(Runner):
             roots.append(job.output.parent.parent)
         try:
             modified = max(path.stat().st_mtime_ns for path in
-                           (job.mri, job.model / "fold_0/checkpoint_final.pth", job.model / "plans.json"))
+                           (job.mri, job.model / checkpoint_path(job.experiment), job.model / "plans.json"))
             files = sorted((path for root in roots for path in root.glob(f"{job.experiment.lower()}_*.desktop.json")),
                            key=lambda path: path.name, reverse=True)[:32]
         except OSError:

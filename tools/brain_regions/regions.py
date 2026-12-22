@@ -39,6 +39,7 @@ TMS_TARGETS = {
     "HCP_MMP1": {"Motor cortex (M1)": ("4",),
                  "DLPFC (approx.)": ("46", "9-46d", "a9-46v", "p9-46v")},
 }
+TMS_TARGETS["DKT31"] = TMS_TARGETS["DK40"].copy()
 TARGET_COLORS = {"Motor cortex (M1)": (226, 74, 74), "DLPFC (approx.)": (245, 166, 35)}
 # Atlas entries that are not cortical regions (medial wall, corpus callosum) count as unlabeled.
 NOT_CORTEX = {"unknown", "Unknown", "???", "corpuscallosum", "Medial_wall"}

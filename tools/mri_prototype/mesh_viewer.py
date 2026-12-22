@@ -159,7 +159,7 @@ DK_WORDS["bankssts"] = "banks of superior temporal sulcus"
 
 def region_title(regions, hemi, label):
     raw = hemi.names[label]
-    if regions.atlas == "DK40":
+    if regions.atlas in ("DK40", "DKT31"):
         text = DK_WORDS.get(raw, raw)
     elif regions.atlas == "a2009s":
         text = raw.replace("G_and_S_", "Gyrus and sulcus ").replace("G_", "Gyrus ").replace("S_", "Sulcus ")
@@ -631,7 +631,7 @@ class MeshView(QWidget):
         if not self.regions_supported:
             message = "Open a head model with cortical regions to start."
         elif self.regions is None:
-            message = "Choose a map under Cortical atlas. Start with DK40 for broader regions."
+            message = "Choose a map under Cortical atlas. Select an available atlas to show regions."
         elif complete:
             step = f"3 / 3    Review and export   |   {len(self.demo_entries)} added"
             message = "Add a note and choose Save point. Export creates a report for the current atlas."
@@ -1230,16 +1230,35 @@ class MeshView(QWidget):
         except ImportError:
             self.set_region_controls(False, "Brain regions are unavailable: tools/brain_regions is missing.")
             return
-        if model.kind == "e1" and getattr(model, "regions_source", None) is not None:
+        predicted = model.kind == "e1" and getattr(model, "regions_source", None) is not None
+        self.predicted_atlas = None
+        if predicted:
+            from brain_regions import volume_regions
+            try:
+                self.predicted_atlas = volume_regions.predicted_atlas(
+                    volume_regions.read_label_names(model.regions_source[1]))
+            except (OSError, KeyError, ValueError, TypeError, AttributeError):
+                self.set_region_controls(False, "Could not read predicted region names.")
+                return
+        with QSignalBlocker(self.region_atlas):
+            title, value = REGION_ATLASES[1]
+            if self.predicted_atlas == "DKT31":
+                title, value = "DKT31 · 31 regions per side", "DKT31"
+            self.region_atlas.setItemText(1, title)
+            self.region_atlas.setItemData(1, value)
+            self.atlas_buttons[1].setText(value)
+        if predicted:
+            version = "E5" if self.predicted_atlas == "DKT31" else "E4"
+            hint = f"{version} supports {self.predicted_atlas} only. Predictions are unvalidated."
             for index in range(self.region_atlas.count()):
                 value = self.region_atlas.itemData(index)
                 if value:
                     item = self.region_atlas.model().item(index)
-                    item.setEnabled(value == "DK40")
-                    item.setToolTip("" if value == "DK40" else "E4 predicts DK40 regions only.")
-            self.set_region_controls(True, "E4 supports DK40 only. Predictions are unvalidated.")
+                    item.setEnabled(value == self.predicted_atlas)
+                    item.setToolTip("" if value == self.predicted_atlas else hint)
+            self.set_region_controls(True, hint)
         elif model.kind != "simnibs":
-            self.set_region_controls(False, "Standard AI segmentations and exports lack regions. Open an atlas-ready head model or E4 result.")
+            self.set_region_controls(False, "Standard AI segmentations and exports lack regions. Open an atlas-ready head model or E4/E5 result.")
         elif not regions.has_cortex(model.directory):
             self.set_region_controls(False, "This model has no charm cortical surfaces. Open a model with pial and registered sphere files.")
         else:
@@ -1260,9 +1279,9 @@ class MeshView(QWidget):
         self.sync_choices()
 
     def sync_choices(self):
-        titles = ("Cortical atlas", "DK40", "a2009s", "HCP-MMP1")
+        titles = ("Cortical atlas", self.region_atlas.itemData(1), "a2009s", "HCP-MMP1")
         hints = ("Remove the region colours and return to the tissue view.",
-                 "Broader map. 34 regions per hemisphere.",
+                 "31 regions per hemisphere." if titles[1] == "DKT31" else "Broader map. 34 regions per hemisphere.",
                  "Detailed map. 74 regions per hemisphere.",
                  "Fine map. 180 regions per hemisphere.")
         index = self.region_atlas.currentIndex()
@@ -1326,7 +1345,8 @@ class MeshView(QWidget):
         if regions is not None:
             metrics = metrics or atlas_metrics(regions)
             self.review_key = model_key(metrics, self.model)
-            self.review_source = "surface_atlas" if regions.surface == "pial" else "E4_prediction"
+            self.review_source = "surface_atlas" if regions.surface == "pial" else (
+                "E5_prediction" if regions.atlas == "DKT31" else "E4_prediction")
             self.areas, self.opposite_areas = metrics[1:]
         self.hidden_regions.clear()
         self.region_trees = {}
@@ -1371,7 +1391,7 @@ class MeshView(QWidget):
             if regions.surface == "pial":
                 self.atlas_hint = f"{count} regions across both sides. Tick to show, click a name to select."
             else:
-                self.atlas_hint = f"{count} regions predicted by E4 · estimated sides, unvalidated."
+                self.atlas_hint = f"{count} regions predicted by {'E5' if regions.atlas == 'DKT31' else 'E4'} · estimated sides, unvalidated."
             self.region_hint.setText(self.atlas_hint)
         self.region_list.blockSignals(False)
         self.region_list.scrollToTop()

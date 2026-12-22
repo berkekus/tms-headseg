@@ -92,6 +92,25 @@ class E4RegionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "source grid"):
             model.load_predicted_regions(model.load_e1_model(self.mri, self.pred))
 
+    def test_dkt31_prediction_is_distinct_from_e4(self):
+        from e1_training.demo import E5_LABELS
+        self.add_regions()
+        (self.root / model.REGION_NAMES).write_text(json.dumps({"labels": E5_LABELS}))
+        loaded = model.load_e1_model(self.mri, self.pred)
+        view = MeshView()
+        self.addCleanup(view.close)
+        view.update_region_support(loaded)
+        regions = model.load_predicted_regions(loaded)
+        self.assertEqual(regions.atlas, "DKT31")
+        self.assertEqual(len(regions.hemispheres[0].names), 31)
+        view.set_regions(regions)
+        self.assertEqual(view.region_atlas.currentData(), "DKT31")
+        self.assertIn("E5", view.region_hint.text())
+        view.set_regions(None)
+        self.add_regions()
+        view.update_region_support(loaded)
+        self.assertEqual(view.region_atlas.findData("DKT31"), -1)
+
     def test_e4_result_offers_dk40_only(self):
         self.add_regions()
         view = MeshView()

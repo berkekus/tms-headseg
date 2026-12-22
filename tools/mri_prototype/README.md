@@ -1,6 +1,6 @@
 # MRI Workbench prototype
 
-A local PySide6 desktop tool for inspecting NIfTI MRI, reopening SimNIBS head models and exported project models, displaying E1/E2/E3/E4 predictions, viewing tissue surfaces in 3D, exporting a model, and launching installed CHARM. E3 and E4 inference are available to Technical Team only; E4 results also color brain regions in 3D without charm. It imports the `tools/charm_gui` window and runner and the `tools/headmodel` geometry package, and reuses `tools/e1_training/surface_view.py` for display geometry; keep those sibling folders together.
+A local PySide6 desktop tool for inspecting NIfTI MRI, reopening SimNIBS head models and exported project models, displaying E1/E2/E3/E4/E5 predictions, viewing tissue surfaces in 3D, exporting a model, and launching installed CHARM. E3 and E4 inference are available to Technical Team only; E4 and E5 results also color brain regions in 3D without charm. It imports the `tools/charm_gui` window and runner and the `tools/headmodel` geometry package, and reuses `tools/e1_training/surface_view.py` for display geometry; keep those sibling folders together.
 
 ## Run
 
@@ -61,7 +61,7 @@ Accounts, workstation settings, and saved-study records are local to the operati
 
 Segmentation results start with **1-voxel surface detail** and **0.50 surface smoothing** in both workspaces, including results reopened without a saved view. Users can change them; saved views keep their explicit settings. Imported meshes retain their original geometry.
 
-**E3 technical test:** Sign in as **Technical Team**, open **AI segmentation**, select **E3**, then choose the completed `nnUNetTrainer_E3Preliminary__nnUNetPlans__3d_fullres` folder. Use the 100-epoch main model, not `E3Smoke`. Choose a Test T1 MRI and Test results folder, then **Run test E3 segmentation**. E3 cannot be saved for Physician workspace; its selector remains E1/E2 and the local demo configuration remains E2. The same separate inference Python is used for all models. See [E3 inference details](INFERENCE.md#e3-technical-team-only).
+**E3 technical test:** Sign in as **Technical Team**, open **AI segmentation**, select **E3**, then choose the completed `nnUNetTrainer_E3Preliminary__nnUNetPlans__3d_fullres` folder. Use the 100-epoch main model, not `E3Smoke`. Choose a Test T1 MRI and Test results folder, then **Run test E3 segmentation**. E3 cannot be saved for Physician workspace; physicians can use E1, E2 or [E5](INFERENCE.md#e5-for-both-workspaces). The same separate inference Python is used for all models. See [E3 inference details](INFERENCE.md#e3-technical-team-only).
 
 ## Workflow
 
@@ -173,7 +173,7 @@ Click inside the bright region. The white dot is a manual preview. **Compare wit
 From Physician, choose **Open existing head model…** and select the complete model folder. In Technical Team, choose **Open > Head model folder**. Opening only the T1 image does not load its surfaces.
 
 1. Choose **3D view → Tissues → Brain** for an unobstructed view.
-2. In **Brain regions**, select **DK40** (34 regions per side) or **a2009s** (74 per side). These atlases ship with the app. A compatible SimNIBS installation can also supply HCP-MMP1. A surface-based model needs registered sphere and pial files for both hemispheres. E4 provides a separate, predicted DK40 preview.
+2. In **Brain regions**, select **DK40** (34 regions per side) or **a2009s** (74 per side). These atlases ship with the app. A compatible SimNIBS installation can also supply HCP-MMP1. A surface-based model needs registered sphere and pial files for both hemispheres. E4 provides a predicted DK40 preview. E5 offers DKT31 for both workspaces.
 3. Filter the list with **Both**, **Left** or **Right**. Search by side, label or group, for example `left M1`. Hover over a name for the original atlas label. Select the name to highlight a region. Clicking the cortex also marks the point and locates the row. Dragging rotates the model. The temporary highlight is excluded from saved views.
 4. **Center region** centers the selected region while preserving viewing direction. **Dim other regions** is temporary. **Show only this** hides the other atlas regions on both sides. Choose **Show all regions** to display the entire atlas again. Use the checkboxes for visibility. **Show all regions** and **Hide all regions** apply to the whole atlas even during search. **Highlight M1 and approximate DLPFC** colors the corresponding groups red and orange. These are display aids without clinical target validation.
 5. The atlas replaces the overlapping brain layer. **Off** removes the atlas and restores that layer if it was previously visible. See the [region mapping guide](../brain_regions/README.md).
@@ -186,7 +186,7 @@ tools/mri_prototype/.venv/bin/python tools/mri_prototype/prototype.py --model /p
 
 Loading and resampling run in a background thread. Import controls are disabled during loading or processing; slice and contrast controls remain available. Closing during image loading asks you to wait for loading to finish. Closing during a CHARM run retains the existing confirmation/cancellation behavior. No reconstruction starts automatically, and original MRI/label files are never written.
 
-### Open a saved E1 or E2 segmentation
+### Open a saved segmentation
 
 1. Start the Workbench using the command above. If its environment predates this extension, install the updated requirements first; E1 surfaces need `scikit-image==0.26.0`.
 2. Click **Open > Saved segmentation** in the header. Choose the source T1 MRI, then its matching saved prediction (`.nii` or `.nii.gz`). Select the corresponding subject's prediction from `fold_0/validation/`, or an output from a completed inference run. This action reads a prediction; it does not run the neural network.

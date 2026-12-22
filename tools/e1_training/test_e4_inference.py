@@ -67,7 +67,7 @@ class E4CheckpointTests(unittest.TestCase):
         (self.root / "plans.json").write_text(json.dumps(self.plans))
         torch.save(self.checkpoint, self.root / "fold_0/checkpoint_final.pth")
 
-    def initialize(self):
+    def initialize(self, experiment="E4", heads=40):
         from nnunetv2.training.nnUNetTrainer.nnUNetTrainer import nnUNetTrainer
         from nnunetv2.utilities.label_handling.label_handling import LabelManager
         plans = Mock()
@@ -76,9 +76,32 @@ class E4CheckpointTests(unittest.TestCase):
         with patch("nnunetv2.utilities.plans_handling.plans_handler.PlansManager", return_value=plans), \
              patch("nnunetv2.utilities.label_handling.label_handling.determine_num_input_channels", return_value=1), \
              patch.object(nnUNetTrainer, "build_network_architecture", return_value=self.network) as builder:
-            demo.initialize_e4(predictor, self.root)
-        self.assertEqual(builder.call_args.args[-1], 40)
+            demo.initialize_planned(predictor, self.root, experiment)
+        self.assertEqual(builder.call_args.args[-1], heads)
         return predictor
+
+    def test_e5_needs_final_fold_one_and_exact_dkt_mapping(self):
+        self.dataset["labels"] = dict(demo.E5_LABELS)
+        self.plans["dataset_name"] = "Dataset005_E5DKT"
+        self.network = torch.nn.Conv3d(1, 37, 1)
+        self.checkpoint.update(trainer_name="nnUNetTrainer_E5FineTune", network_weights=self.network.state_dict())
+        self.checkpoint["init_args"]["fold"] = 1
+        self.write()
+        with self.assertRaisesRegex(ValueError, "checkpoint"):
+            demo.validate_model(self.root, "E5")
+        (self.root / "fold_1").mkdir()
+        path = self.root / "fold_1/checkpoint_final.pth"
+        torch.save(self.checkpoint, path)
+        self.assertEqual(demo.validate_model(self.root, "E5")["fold"], 1)
+        self.initialize("E5", 37)
+        self.checkpoint["init_args"]["fold"] = 0
+        torch.save(self.checkpoint, path)
+        with self.assertRaisesRegex(ValueError, "fold 1"):
+            self.initialize("E5", 37)
+        self.dataset["labels"].update(ctx_precentral=25, ctx_postcentral=27)
+        self.write()
+        with self.assertRaisesRegex(ValueError, "DKT31"):
+            demo.validate_model(self.root, "E5")
 
     def test_e4_model_is_accepted_with_forty_heads(self):
         self.assertEqual(demo.validate_model(self.root, experiment="E4")["fold"], 0)

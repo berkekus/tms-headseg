@@ -1,6 +1,6 @@
-"""E1/E2/E3/E4 single-MRI inference and saved-result presentation. Never trains or rewrites inputs.
+"""E1/E2/E3/E4/E5 single-MRI inference and saved-result presentation. Never trains or rewrites inputs.
 
-E4 also predicts the 34 DK40 cortical regions (without hemisphere). Its run folder holds the five tissues in
+E5 predicts 31 DKT31 regions. E4 predicts the 34 DK40 cortical regions (without hemisphere). Its run folder holds the five tissues in
 prediction.nii.gz, like E2, and the regions in prediction_regions.nii.gz with their names in region_labels.json.
 """
 
@@ -21,8 +21,19 @@ LABELS = {"background": 0, "skin": 1, "skull": 2, "csf": 3, "gray_matter": 4, "w
 TITLES = {1: "Deri", 2: "Kafatası", 3: "BOS / CSF", 4: "Gri cevher", 5: "Beyaz cevher"}
 VALIDATION_CASES = ("GU011", "GU012", "GU018", "GU033", "GU041", "NC012", "NC019", "NC023", "NC029", "NYU005")
 E2_VALIDATION_CASES = VALIDATION_CASES + ("IXI148", "IXI167", "IXI294", "IXI320", "IXI368", "IXI426")
-EXPERIMENTS = ("E1", "E2", "E3", "E4")
-PLANNED = ("E2", "E3", "E4")  # restored from plans; reversible RAS input and head crop
+EXPERIMENTS = ("E1", "E2", "E3", "E4", "E5")
+PLANNED = ("E2", "E3", "E4", "E5")  # restored from plans; reversible RAS input and head crop
+E5_DATASET = "Dataset005_E5DKT"
+E5_REGIONS = """
+caudalanteriorcingulate caudalmiddlefrontal cuneus entorhinal fusiform inferiorparietal
+inferiortemporal isthmuscingulate lateraloccipital lateralorbitofrontal lingual medialorbitofrontal
+middletemporal parahippocampal paracentral parsopercularis parsorbitalis parstriangularis
+pericalcarine postcentral posteriorcingulate precentral precuneus rostralanteriorcingulate
+rostralmiddlefrontal superiorfrontal superiorparietal superiortemporal supramarginal
+transversetemporal insula
+""".split()
+E5_LABELS = {"background": 0, "skin": 1, "skull": 2, "csf": 3, "other_gray_matter": 4,
+             "white_matter": 5, **{"ctx_" + name: i for i, name in enumerate(E5_REGIONS, 6)}, "ignore": 37}
 E4_DATASET = "Dataset004_E4Regions"
 E4_REGIONS = 34  # DK40 cortical regions, labels 6–39; 40 = ignore (training only)
 REGION_LABELS, REGION_NAMES = "prediction_regions.nii.gz", "region_labels.json"
@@ -158,7 +169,7 @@ def render_comparison(mri, prediction, reference, destination, experiment="E1"):
 def cohort_metrics(path, experiment="E1"):
     if path is None:
         return None
-    require(experiment != "E4", "E4 validation summaries score regions; no tissue cohort is reported for E4.")
+    require(experiment not in ("E4", "E5"), f"No tissue cohort is reported for {experiment}.")
     data = json.loads(Path(path).read_text())
     rows = data["metric_per_case"]
     ids = [Path(row["reference_file"]).name.removesuffix(".nii.gz") for row in rows]
@@ -172,15 +183,16 @@ def cohort_metrics(path, experiment="E1"):
 
 
 def make_report(mri, prediction, output, reference=None, mode="recorded", timing=None, summary=None, model=None, experiment="E1"):
-    require(experiment in EXPERIMENTS, "Choose E1, E2, E3 or E4.")
+    require(experiment in EXPERIMENTS, "Choose E1, E2, E3, E4 or E5.")
     require(mode in ("recorded", "inference"), "Unknown demo mode.")
     require(mode != "recorded" or timing is None, "Recorded predictions cannot claim live inference timing.")
     require(mode != "inference" or timing is not None, "New inference requires measured timing.")
     result = compare_volumes(mri, prediction, reference)
     result.update({"experiment": experiment, "mode": mode, "timing": timing, "cohort": cohort_metrics(summary, experiment), "model": model,
                    "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "held_out_test": False})
-    if experiment == "E4":
-        result["warnings"].append(f"E4: gri cevher, diğer gri cevher ve 34 korteks bölgesinin birleşimidir; bölgeler {REGION_LABELS} dosyasındadır.")
+    if experiment in ("E4", "E5"):
+        count = 31 if experiment == "E5" else 34
+        result["warnings"].append(f"{experiment}: gri cevher, diğer gri cevher ve {count} korteks bölgesinin birleşimidir; bölgeler {REGION_LABELS} dosyasındadır.")
     folder = fresh_directory(output)
     render_comparison(mri, prediction, reference, folder / "comparison.png", experiment)
     from surface_view import make_view
@@ -207,7 +219,7 @@ def make_report(mri, prediction, output, reference=None, mode="recorded", timing
 body{{font:17px/1.55 system-ui,sans-serif;color:#18232d;background:#f3f5f7;margin:0}}main{{max-width:1180px;margin:36px auto;padding:28px;background:white;border-radius:14px}}
 h1{{font-size:32px;margin:10px 0}}.badge{{display:inline-block;background:#e7f0ff;color:#174b87;padding:6px 12px;border-radius:6px}}img{{width:100%;height:auto}}table{{border-collapse:collapse;min-width:320px}}td,th{{text-align:left;padding:9px 18px;border-bottom:1px solid #dde3e8}}small{{color:#53606c}}
 </style><main><div class="badge">{badge}</div><h1>MRI → doku segmentasyonu</h1>
-<p>{experiment} ön model · 100 epoch · fold 0</p><p>{cohort_text}</p>
+<p>{experiment} ön model · 100 epoch · fold {1 if experiment == "E5" else 0}</p><p>{cohort_text}</p>
 <p>Seçilen vaka: <strong>{html.escape(Path(mri).name)}</strong> · vaka ortalama Dice: <strong>{number(result['case_mean_dice'])}</strong></p>
 <p><small>Rapor kayıt zamanı: {result['created_utc']} (UTC). Bu dosyayı yeniden açmak yeni tahmin başlatmaz.</small></p>
 {timing_text}{surface_html}{score_table}
@@ -219,11 +231,13 @@ h1{{font-size:32px;margin:10px 0}}.badge{{display:inline-block;background:#e7f0f
 
 
 def validate_model(folder, experiment="E1"):
-    require(experiment in EXPERIMENTS, "Choose E1, E2, E3 or E4.")
+    require(experiment in EXPERIMENTS, "Choose E1, E2, E3, E4 or E5.")
     folder = Path(folder)
     require((folder / "dataset.json").is_file(), "Model dataset.json is missing.")
     dataset = json.loads((folder / "dataset.json").read_text())
-    if experiment == "E4":
+    if experiment == "E5":
+        require(dataset.get("labels") == E5_LABELS, "Expected E5 DKT31 region mapping.")
+    elif experiment == "E4":
         require(e4_labels_valid(dataset.get("labels")), "Model labels differ from the E4 region mapping.")
     else:
         expected_labels = LABELS | {"ignore": 6} if experiment == "E3" else LABELS
@@ -236,12 +250,15 @@ def validate_model(folder, experiment="E1"):
         require(plans.get("dataset_name") == "Dataset003_E3Face", "Expected E3 Dataset003_E3Face plans.")
     if experiment == "E4":
         require(plans.get("dataset_name") == E4_DATASET, f"Expected E4 {E4_DATASET} plans.")
-    checkpoint = folder / "fold_0/checkpoint_final.pth"
+    if experiment == "E5":
+        require(plans.get("dataset_name") == E5_DATASET, f"Expected E5 {E5_DATASET} plans.")
+    fold = 1 if experiment == "E5" else 0
+    checkpoint = folder / f"fold_{fold}/checkpoint_final.pth"
     require(checkpoint.is_file() and zipfile.is_zipfile(checkpoint), "Final checkpoint is missing or incomplete.")
     with zipfile.ZipFile(checkpoint) as archive:
         require(archive.testzip() is None, "Final checkpoint integrity check failed.")
     return {"checkpoint_sha256": sha256(checkpoint), "plans_sha256": sha256(folder / "plans.json"),
-            "dataset_sha256": sha256(folder / "dataset.json"), "fold": 0, "checkpoint": "checkpoint_final.pth"}
+            "dataset_sha256": sha256(folder / "dataset.json"), "fold": fold, "checkpoint": "checkpoint_final.pth"}
 
 
 def register_trainer():
@@ -255,8 +272,8 @@ def register_trainer():
 
 
 def initialize_planned(predictor, model_folder, experiment):
-    """Restore E2/E3/E4 from plans and restricted weights without installing trainer code."""
-    require(experiment in PLANNED, "Expected an E2, E3 or E4 planned model.")
+    """Restore E2/E3/E4/E5 from plans and restricted weights without installing trainer code."""
+    require(experiment in PLANNED, "Expected an E2, E3, E4 or E5 planned model.")
     import torch
     import inspect
     from nnunetv2.training.nnUNetTrainer.nnUNetTrainer import nnUNetTrainer
@@ -268,8 +285,10 @@ def initialize_planned(predictor, model_folder, experiment):
     with torch.serialization.safe_globals([np.core.multiarray.scalar,
                                            (np.core.multiarray.scalar, "numpy.core.multiarray.scalar"), np.dtype,
                                            type(np.dtype("float32")), type(np.dtype("float64"))]):
-        checkpoint = torch.load(folder / "fold_0/checkpoint_final.pth", map_location="cpu", weights_only=True)
-    require(checkpoint.get("trainer_name") == f"nnUNetTrainer_{experiment}Preliminary",
+        fold = 1 if experiment == "E5" else 0
+        checkpoint = torch.load(folder / f"fold_{fold}/checkpoint_final.pth", map_location="cpu", weights_only=True)
+    trainer = "nnUNetTrainer_E5FineTune" if experiment == "E5" else f"nnUNetTrainer_{experiment}Preliminary"
+    require(checkpoint.get("trainer_name") == trainer,
             f"Expected the completed {experiment} model.")
     require(checkpoint.get("current_epoch") == 100, f"Expected a completed 100-epoch {experiment} checkpoint.")
     plans_data = json.loads((folder / "plans.json").read_text())
@@ -284,11 +303,18 @@ def initialize_planned(predictor, model_folder, experiment):
         require(e4_labels_valid(dataset.get("labels")), "E4 model labels differ from the E4 region mapping.")
         require(plans_data.get("dataset_name") == E4_DATASET, f"Expected E4 {E4_DATASET} plans.")
         require(checkpoint["init_args"].get("dataset_json") == dataset, "Checkpoint and model dataset disagree.")
+    if experiment == "E5":
+        require(checkpoint["init_args"].get("fold") == 1, "Expected E5 fold 1.")
+        require(dataset.get("labels") == E5_LABELS, "Expected E5 DKT31 region mapping.")
+        require(plans_data.get("dataset_name") == E5_DATASET, f"Expected E5 {E5_DATASET} plans.")
+        require(checkpoint["init_args"].get("dataset_json") == dataset, "Checkpoint and model dataset disagree.")
     plans = PlansManager(plans_data)
     configuration = plans.get_configuration("3d_fullres")
     num_input = determine_num_input_channels(plans, configuration, dataset)
     num_output = plans.get_label_manager(dataset).num_segmentation_heads
-    if experiment == "E4":
+    if experiment == "E5":
+        require(num_output == 37, "Expected 37 E5 output heads. Ignore is training-only.")
+    elif experiment == "E4":
         require(num_output == 6 + E4_REGIONS, "Expected 40 output heads for E4 labels 0–39; ignore is training-only.")
     else:
         require(num_output == 6, "Expected six output heads for labels 0–5; ignore is training-only.")
@@ -323,18 +349,22 @@ def initialize_e4(predictor, model_folder):
     initialize_planned(predictor, model_folder, "E4")
 
 
-def split_e4_output(model_output, folder, labels):
-    """Write E4's tissues (prediction.nii.gz, 0–5) and regions (prediction_regions.nii.gz) on the source grid.
+def initialize_e5(predictor, model_folder):
+    initialize_planned(predictor, model_folder, "E5")
 
-    Gray matter is other gray matter plus the 34 regions. Tissues go through the project label check of
+
+def split_region_output(model_output, folder, labels, experiment):
+    """Write E4/E5 tissues (prediction.nii.gz, 0–5) and regions (prediction_regions.nii.gz) on the source grid.
+
+    Gray matter is other gray matter plus all cortical regions. Tissues go through the project label check of
     restore_labels; regions are returned to the source grid by the same geometry record."""
     from headmodel.images import write_nifti
     from headmodel.model_io import restore_labels
     from headmodel.reversible import GeometryRecord, read_model_output
     image = nib.load(str(model_output))
     values = np.asarray(image.dataobj)
-    require(np.all(values == np.round(values)) and values.min() >= 0 and values.max() < 6 + E4_REGIONS,
-            "E4 output labels must be 0–39; ignore is training-only.")
+    require(np.all(values == np.round(values)) and values.min() >= 0 and values.max() < labels["ignore"],
+            f"{experiment} output labels must be 0–{labels['ignore'] - 1}; ignore is training-only.")
     values = values.astype(np.uint8)
     tissue_image = nib.Nifti1Image(np.where(values >= 6, 4, values).astype(np.uint8), image.affine, image.header)
     tissue_image.set_data_dtype(np.uint8)
@@ -348,7 +378,7 @@ def split_e4_output(model_output, folder, labels):
 
 def predict(model_folder, mri, output, reference=None, device="cpu", tta=True, summary=None, experiment="E1",
             head_crop=True):
-    require(experiment in EXPERIMENTS, "Choose E1, E2, E3 or E4.")
+    require(experiment in EXPERIMENTS, "Choose E1, E2, E3, E4 or E5.")
     require(device in ("cpu", "cuda"), "Use cpu or cuda.")
     require(not Path(output).resolve().is_relative_to(Path(model_folder).resolve()),
             "Output must be outside the model directory.")
@@ -378,7 +408,7 @@ def predict(model_folder, mri, output, reference=None, device="cpu", tta=True, s
         destination = folder / "prediction"
         crop = None
         if experiment in PLANNED:
-            {"E2": initialize_e2, "E3": initialize_e3, "E4": initialize_e4}[experiment](predictor, model_folder)
+            {"E2": initialize_e2, "E3": initialize_e3, "E4": initialize_e4, "E5": initialize_e5}[experiment](predictor, model_folder)
             import sys
             sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
             from headmodel.model_io import prepare, restore_labels
@@ -386,7 +416,7 @@ def predict(model_folder, mri, output, reference=None, device="cpu", tta=True, s
             canonical = folder / "model_input_ras.nii.gz"
             prepare(mri, canonical, folder / "geometry.json")
             inference_mri = canonical
-            if head_crop:  # Reuse the head-only E2 path (EXP-008) for E3 and E4.
+            if head_crop:  # Reuse the head-only E2 path (EXP-008) for E3, E4 and E5.
                 inference_mri = folder / "model_input_0000.nii.gz"
                 crop = crop_file(canonical, inference_mri)
                 (folder / "head_crop.json").write_text(json.dumps(crop, indent=2) + "\n")
@@ -396,15 +426,21 @@ def predict(model_folder, mri, output, reference=None, device="cpu", tta=True, s
             require(predictor.trainer_name == "nnUNetTrainer_E1Preliminary", "Expected the completed 100-epoch E1 model.")
         sync()
         loaded = time.perf_counter()
-        predictor.predict_from_files([[str(inference_mri)]], [str(destination)], save_probabilities=False,
-                                     overwrite=False, num_processes_preprocessing=1, num_processes_segmentation_export=1)
+        # One E5 volume at a time. Avoid a multiprocessing manager socket on restricted desktops.
+        inputs, outputs = [[str(inference_mri)]], [str(destination)]
+        if experiment == "E5":
+            predictor.predict_from_files_sequential(inputs, outputs, save_probabilities=False, overwrite=False)
+        else:
+            predictor.predict_from_files(inputs, outputs, save_probabilities=False, overwrite=False,
+                                         num_processes_preprocessing=1, num_processes_segmentation_export=1)
         if experiment in PLANNED:
             model_output = destination.with_suffix(".nii.gz")
             if crop is not None:
                 model_output = folder / "prediction_model_full.nii.gz"
                 paste_file(destination.with_suffix(".nii.gz"), canonical, crop, model_output)
-            if experiment == "E4":
-                split_e4_output(model_output, folder, json.loads((Path(model_folder) / "dataset.json").read_text())["labels"])
+            if experiment in ("E4", "E5"):
+                labels = json.loads((Path(model_folder) / "dataset.json").read_text())["labels"]
+                split_region_output(model_output, folder, labels, experiment)
             else:
                 restore_labels(model_output, folder / "geometry.json", folder / "prediction.nii.gz")
             destination = folder / "prediction"
@@ -439,7 +475,7 @@ def main():
             command.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
             command.add_argument("--disable-tta", action="store_true")
             command.add_argument("--no-head-crop", action="store_true",
-                                 help="E2/E3/E4: feed the whole field of view instead of the head crop")
+                                 help="E2/E3/E4/E5: feed the whole field of view instead of the head crop")
     args = parser.parse_args()
     if args.command == "report":
         report = make_report(args.mri, args.recorded_prediction, args.out, reference=args.reference,

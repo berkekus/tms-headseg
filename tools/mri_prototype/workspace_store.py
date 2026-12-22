@@ -31,6 +31,8 @@ def fingerprint(path):
 
 def result_identity(model):
     files = [model.labels[0]]
+    if model.regions_source is not None:
+        files.extend(model.regions_source)
     if model.mesh_path is not None:
         files.extend((model.mesh_path, model.volume.path))
     return ":".join(fingerprint(path) for path in dict.fromkeys(files))

@@ -52,7 +52,7 @@ def print_report(writer, record, snapshot=None):
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d   %H:%M UTC")
     entries = record["entries"]
     points = sum(item["method"] == "surface_click" for item in entries)
-    source = "E4 prediction" if record["source"] == "E4_prediction" else "Surface atlas"
+    source = {"E4_prediction": "E4 prediction", "E5_prediction": "E5 prediction"}.get(record["source"], "Surface atlas")
     painter = QPainter(writer)
     if not painter.isActive():
         raise OSError("Could not initialize PDF output.")
@@ -180,8 +180,8 @@ def print_report(writer, record, snapshot=None):
             warnings = []
             if record["units_assumed"]:
                 warnings.append("Assumed mm. Scale unverified.")
-            if record["source"] == "E4_prediction":
-                warnings.append("E4 regions and estimated sides are unvalidated.")
+            if record["source"] in ("E4_prediction", "E5_prediction"):
+                warnings.append(f"{record['source'][:2]} regions and estimated sides are unvalidated.")
             if warnings:
                 label(62, 1294, "  ".join(warnings), 15, "#885219", True)
             else:

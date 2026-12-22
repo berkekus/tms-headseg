@@ -1,6 +1,15 @@
-# Run our E1, E2, E3 or E4 model in MRI Workbench
+# Run our E1, E2, E3, E4 or E5 model in MRI Workbench
 
 The **AI segmentation** tab creates a new prediction using the selected model version. The header's **Open saved result…** action opens an already-saved prediction.
+
+## E5 for both workspaces
+
+1. In **Technical Team → AI segmentation**, select **E5**. In **Model setup**, choose the parent folder containing `plans.json`, `dataset.json` and `fold_1/checkpoint_final.pth`. Use the existing inference Python. Keep the model and results outside Git.
+2. For a test run, choose a T1 NIfTI with millimetre units and a writable results folder. Select **Run test E5 segmentation**. The loader checks Dataset005_E5DKT, nnUNetTrainer_E5FineTune, epoch 100, fold 1, 37 output heads and the exact DKT31 mapping. Only the final checkpoint path is read.
+3. Select **Save for Physician workspace** to set the workstation model. Saved settings take priority over local defaults. E1 and E2 remain available. E3 and E4 stay technical only.
+4. In a new **Physician** session, open a T1 MRI and select **Build 3D view · E5**. Each study uses its own MRI. In either workspace select **3D view → Anatomy review → Brain regions → DKT31**. Keep `prediction_regions.nii.gz` and `region_labels.json` beside `prediction.nii.gz` when moving a result.
+
+E5 predicts five tissues and 31 cortical classes. The tissue image merges labels 6–36 into gray matter. Label 37 is ignored during training and excluded from predictions. The viewer estimates sides from symmetry and reuses DK40 colors by matching region names. Manual demo JSON identifies DKT31 and E5_prediction. These previews are for research only. Clinical accuracy and target selection have not been validated.
 
 ## E2 model selection
 
@@ -28,7 +37,7 @@ The run folder holds `prediction.nii.gz` with the five tissues (gray matter = ot
 
 Checked 2026-12-06 on the K1 desktop: the SimNIBS Ernie T1 (not an E4 training subject; a copy with the header's units set to mm, values unchanged) ran in 12 s model load + 20 s prediction on an RTX 4070 without mirroring. Opening the result and building the colored surfaces took about 15 s and 6–8 s. 84–85% of colored vertices had the same DK40 region as charm's own atlas regions on Ernie. Not validated against manual anatomy; a technical preview.
 
-Native E3 CPU verification remains incomplete: the November 19 rehearsal was stopped at the user's request after a first-tile wait. Unit checks passed, but no completed native E3 prediction is claimed. Use E2 for the physician demo.
+Native E3 CPU verification remains incomplete: the November 19 rehearsal was stopped at the user's request after a first-tile wait. Unit checks passed, but no completed native E3 prediction is claimed. E2 remains available for earlier demos.
 
 ## First run
 

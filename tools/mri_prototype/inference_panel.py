@@ -1,6 +1,6 @@
-"""Desktop controls for a fresh E1/E2/E3/E4 inference job and live local logs.
+"""Desktop controls for a fresh E1/E2/E3/E4/E5 inference job and live local logs.
 
-E3 and E4 are Technical Team experiments; only E1 and E2 can be saved for the Physician workspace."""
+E3 and E4 are Technical Team experiments; E1, E2 and E5 can be saved for the Physician workspace."""
 
 from datetime import datetime, timezone
 import json
@@ -18,11 +18,12 @@ from PySide6.QtWidgets import (
     QLineEdit, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QVBoxLayout, QWidget,
 )
 
-from inference_runner import InferenceJob, InferenceRunner
+from inference_runner import InferenceJob, InferenceRunner, checkpoint_path
 from time_estimates import duration, prediction_progress
 from visual_theme import Choice, RowCheckBox, bind_disclosure, compact_action, compact_choice
 
 
+PHYSICIAN_MODELS = ("E1", "E2", "E5")
 TECHNICAL_ONLY = ("E3", "E4")
 
 
@@ -33,7 +34,7 @@ class InferencePanel(QWidget):
 
     def __init__(self, *, technical=True):
         super().__init__()
-        self.experiments = ("E1", "E2", *TECHNICAL_ONLY) if technical else ("E1", "E2")
+        self.experiments = ("E1", "E2", *TECHNICAL_ONLY, "E5") if technical else PHYSICIAN_MODELS
         self.runner = None
         self.error = ""
         self.available = True
@@ -160,7 +161,7 @@ class InferencePanel(QWidget):
         bind_disclosure(self.log_toggle, "Technical log")
         layout.addStretch()
         e2 = Path.home() / "Downloads/E2_L4_001/Dataset002_E2Charm/nnUNetTrainer_E2Preliminary__nnUNetPlans__3d_fullres"
-        self.model_paths = {"E1": self.model.text(), "E2": str(e2) if (e2 / "fold_0/checkpoint_final.pth").is_file() else ""}
+        self.model_paths = {"E1": self.model.text(), "E5": "", "E2": str(e2) if (e2 / "fold_0/checkpoint_final.pth").is_file() else ""}
         if technical:
             self.model_paths.update(dict.fromkeys(TECHNICAL_ONLY, ""))
         self.selected_experiment = "E1"
@@ -176,8 +177,10 @@ class InferencePanel(QWidget):
         if self.workstation_output is not None:
             self.save_workstation_button.setEnabled(experiment not in TECHNICAL_ONLY)
         restriction = " Technical Team only; the Physician model stays unchanged." if experiment in TECHNICAL_ONLY else ""
-        if experiment == "E4":
-            restriction += " E4 also predicts cortical regions for 3D view → Brain regions."
+        self.model.setToolTip(f"Choose the model folder containing plans.json, dataset.json and {checkpoint_path(experiment)}.")
+        if experiment in ("E4", "E5"):
+            atlas = "DKT31" if experiment == "E5" else "DK40"
+            restriction += f" Predicted {atlas} regions are available in 3D view → Brain regions. Research use only."
         self.status.setText(f"{experiment} selected. Choose your MRI, then click {label} {experiment} segmentation." + restriction)
 
     def restore_local_defaults(self, path=None):
@@ -218,7 +221,7 @@ class InferencePanel(QWidget):
         if type(data.get("tta")) is bool:
             self.tta.setChecked(data["tta"])
         if self.python.text() and Path(self.python.text()).is_file() and self.model.text() and all(
-                (Path(self.model.text()) / name).is_file() for name in ("plans.json", "dataset.json", "fold_0/checkpoint_final.pth")):
+                (Path(self.model.text()) / name).is_file() for name in ("plans.json", "dataset.json", checkpoint_path(self.experiment.currentText()))):
             self.setup_button.setChecked(False)
 
     def workstation_defaults(self):
@@ -245,7 +248,7 @@ class InferencePanel(QWidget):
         self.setup_form.addRow(note)
         self.save_workstation_button = QPushButton("Save for Physician workspace")
         self.save_workstation_button.setEnabled(self.experiment.currentText() not in TECHNICAL_ONLY)
-        self.save_workstation_button.setToolTip("E1/E2 can be saved for physicians. E3 and E4 are Technical Team experiments only.")
+        self.save_workstation_button.setToolTip("E1/E2/E5 can be saved for physicians. E3 and E4 are Technical Team experiments only.")
         self.save_workstation_button.setObjectName("primary")
         compact_action(self.save_workstation_button)
         self.save_workstation_button.clicked.connect(save)

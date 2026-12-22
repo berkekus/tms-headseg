@@ -183,7 +183,7 @@ class StudyGuide:
         for name, button in self.maps.items():
             item = v.region_atlas.model().item(v.region_atlas.findData(name))
             button.setVisible(v.regions_supported and getattr(v.model, "kind", "") == "simnibs")
-            button.setEnabled(v.detail_available and item.isEnabled())
+            button.setEnabled(v.detail_available and item is not None and item.isEnabled())
             button.setChecked(loaded and atlas == name)
         anatomy = STUDIES[self.index].anatomy
         if atlas == "a2009s" and STUDIES[self.index].side == "lh":

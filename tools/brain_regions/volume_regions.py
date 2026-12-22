@@ -46,11 +46,16 @@ def read_label_names(dataset_json):
 
 
 def region_values(names):
-    """Values and DK40 names of the cortical regions, in label order."""
+    """Values and cortical names of the cortical regions, in label order."""
     found = sorted((value, name[len(REGION_PREFIX):]) for value, name in names.items() if name.startswith(REGION_PREFIX))
     if not found:
         raise ValueError(f"The label names have no cortical regions ('{REGION_PREFIX}…').")
     return [value for value, _ in found], [name for _, name in found]
+
+
+def predicted_atlas(names):
+    values, _ = region_values(names)
+    return "DKT31" if values == list(range(6, 37)) and names.get(37) == "ignore" else "DK40"
 
 
 def gray_matter_values(names):
@@ -123,7 +128,7 @@ def hemisphere_surface(mask, affine, step=1):
 
 
 def regions_from_labels(labels, affine, names, step=1, nearest_mm=NEAREST_MM):
-    """CortexRegions (DK40, left and right) from a tissue + region label volume and its {value: name}."""
+    """CortexRegions (DK40 or DKT31, left and right) from a tissue + region label volume and its {value: name}."""
     labels = np.asarray(labels)
     values, region_names = region_values(names)
     gray = gray_matter_values(names)
@@ -157,7 +162,7 @@ def regions_from_labels(labels, affine, names, step=1, nearest_mm=NEAREST_MM):
             close = np.isfinite(distance)
             vertex_labels[close] = gm_labels[nearest[close]]
         hemispheres.append(rg.Hemisphere(hemi, points, triangles, vertex_labels, list(region_names), colors))
-    return rg.CortexRegions(ATLAS, hemispheres, surface="predicted brain surface")
+    return rg.CortexRegions(predicted_atlas(names), hemispheres, surface="predicted brain surface")
 
 
 def main(argv=None):
