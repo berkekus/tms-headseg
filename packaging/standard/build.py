@@ -18,12 +18,13 @@ def run(*args, **kwargs):
     subprocess.run(args, check=True, **kwargs)
 
 
-def check(app):
+def check(app, version):
     mac = sys.platform == "darwin"
     root = (app / "Contents/Resources" if mac else app) / "E5"
     executable = app / ("Contents/MacOS/" + NAME if mac else NAME + ".exe")
     verify_model(root / "model")
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONHOME", "PYTHONPATH", "VIRTUAL_ENV")}
+    env["WORKBENCH_EXPECTED_VERSION"] = version
     env["QT_QPA_PLATFORM"] = "offscreen"
     if mac:
         env["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
@@ -49,7 +50,7 @@ def mac_image(app, version):
         try:
             installed = Path(mount) / app.name
             run("codesign", "--verify", "--deep", "--strict", installed)
-            check(installed)
+            check(installed, version)
         finally:
             run("hdiutil", "detach", mount)
     return image
@@ -61,13 +62,13 @@ def windows_installer(app, version):
     installer = Path.cwd() / f"Workbench-E5-{version}-x64.exe"
     if os.environ.get("GITHUB_ACTIONS") != "true":
         # Do not install or uninstall over an operator's existing workstation.
-        check(app)
+        check(app, version)
         return installer
     with tempfile.TemporaryDirectory() as temp:
         installed = Path(temp) / NAME
         run(installer, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/NOICONS", f"/DIR={installed}")
         try:
-            check(installed)
+            check(installed, version)
         finally:
             run(installed / "unins000.exe", "/VERYSILENT", "/NORESTART")
     return installer
@@ -76,7 +77,7 @@ def windows_installer(app, version):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("archive", type=Path)
-    parser.add_argument("--version", default="0.2.0")
+    parser.add_argument("--version", default="0.2.1")
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", args.version):
         parser.error("Expected a numeric version like 0.2.0")
@@ -87,7 +88,7 @@ if __name__ == "__main__":
     output = HERE.parents[1] / "outputs/standard"
     output.mkdir(parents=True, exist_ok=True)
     os.chdir(tempfile.mkdtemp(dir=output))
-    run(sys.executable, HERE / "freeze.py")
+    run(sys.executable, HERE / "freeze.py", args.version)
     app = Path.cwd() / "dist" / (NAME + ".app" if mac else NAME)
     prepare(archive, (app / "Contents/Resources" if mac else app) / "E5")
     artifact = (mac_image if mac else windows_installer)(app, args.version)

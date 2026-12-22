@@ -108,3 +108,9 @@ The Windows packaging input was reconstructed locally from the Apple Silicon DMG
 ### Standard 0.2.0 preview
 
 The [published preview](https://github.com/berkekus/tms-headseg/releases/tag/workbench-standard-v0.2.0) includes the Apple Silicon DMG and Windows x64 EXE with separate checksums. The first Windows run failed when reading source files as CP1252. After [explicit UTF-8 staging](https://github.com/berkekus/tms-headseg/commit/bfb547c195de8b2834d4409138fdcf30ed9e5d5f), [run 51151447074](https://github.com/berkekus/tms-headseg/actions/runs/51151447074) installed the EXE on a Windows runner, loaded E5 fold 1, ran the offscreen app check and uninstalled it. The Windows build includes that fix after the Mac release tag. Both uploaded installer hashes matched the local copies. The Mac build uses an ad hoc signature without notarization. The Windows installer is unsigned. No human walkthrough, Windows prediction or clinical evaluation is recorded here.
+
+### Standard update checks
+
+The existing 0.2.0 release retained its tag, timestamps and four assets when promoted to Latest. A local offscreen Qt check simulating 0.1.9 received HTTP 200 from GitHub and displayed the 0.2.0 download, release notes and reminder actions. Synthetic release tests cover Windows and macOS filenames, numeric versions, unavailable assets, rejected foreign URLs, opt-out and reminder behavior. Both roles were rendered at 1100 × 740 on macOS. No installed 0.2.0 binary was modified.
+
+The local 0.2.1 build passed 151 Workbench tests. The Apple Silicon DMG passed image and signature verification. Its mounted copy loaded E5 and passed the offscreen startup check, including agreement between the installed and requested versions. Windows installer execution for 0.2.1 remains unverified.

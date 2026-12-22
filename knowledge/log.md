@@ -1,5 +1,9 @@
 # Knowledge Update Log
 
+## 2026-12-23
+
+- Marked MRI Workbench v0.2.0 Latest without changing its publication date or installers. Added [update notifications](../packaging/standard/README.md#update-notifications) to the next Standard build. See [desktop checks](experiments/workbench-atlas-ui.md#standard-update-checks).
+
 ## 2026-12-22
 
 - Verified [E5 packaging inputs](experiments/workbench-atlas-ui.md#standard-installer--2026-12-22) from the Mac installer for the Windows build.

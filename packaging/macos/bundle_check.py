@@ -4,6 +4,10 @@ from tempfile import TemporaryDirectory
 
 
 def check(app, window_type):
+    import os
+    expected = os.environ.get("WORKBENCH_EXPECTED_VERSION")
+    if expected and app.applicationVersion() != expected:
+        raise RuntimeError("The update checker version differs from the installer")
     import nibabel as nib
     import numpy as np
     from brain_regions.regions import load_template

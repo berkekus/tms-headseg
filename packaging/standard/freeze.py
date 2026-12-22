@@ -9,7 +9,7 @@ TOOLS = HERE.parents[1] / "tools"
 NAME = "MRI Workbench Standard"
 
 if __name__ == "__main__":
-    subprocess.run([sys.executable, MAC / "stage.py", "staged", "--standard"], check=True)
+    subprocess.run([sys.executable, MAC / "stage.py", "staged", "--standard", sys.argv[1]], check=True)
     args = [sys.executable, "-m", "PyInstaller", "--windowed", "--onedir", "--name", NAME,
             "--hidden-import", "brain_regions.volume_regions", "--exclude-module", "tkinter",
             "--exclude-module", "pytest", "--exclude-module", "IPython"]

@@ -6,6 +6,14 @@ Sign in with a local Physician account, open a T1 NIfTI in millimetres and choos
 
 This research build has no clinical validation. The Mac build uses an ad hoc signature and has no notarization. The Windows installer is unsigned. Review distribution permissions, signing, target hardware and site acceptance before deployment.
 
+## Update notifications
+
+Standard builds from 0.2.1 check the public GitHub Latest release three seconds after opening a workspace and every six hours while it stays open. Both roles can disable **Automatically check for updates** or choose **Check for updates…** in the account menu. The preference belongs to the local OS user. The request contains no account, scan or file data. GitHub receives a normal HTTPS request including the network address. Offline checks fail quietly. MRI processing stays local.
+
+**Update available** opens a menu with a platform download, release notes and **Remind me later**. Dismissal lasts for the open workspace and version. A manual check can show it again. The default browser handles downloads. Close Workbench and run the installer yourself. The application never runs a downloaded file. Users of 0.2.0 must install a newer build manually once.
+
+For version X.Y.Z use a published Latest release with tag `workbench-standard-vX.Y.Z`. Attach `Workbench-E5-X.Y.Z-arm64.dmg` for Apple Silicon and `Workbench-E5-X.Y.Z-x64.exe` for Windows. A platform receives no notice until its matching installer is uploaded. Pass `--version X.Y.Z` to build.py for both platforms. The packaging check compares the embedded app version with the requested version.
+
 ## Build from the source root
 
 Use Python 3.14 and uv on the target architecture. macOS needs Xcode command line tools. Windows needs Inno Setup 6. Use a fresh build environment. The build machine needs internet for dependencies.

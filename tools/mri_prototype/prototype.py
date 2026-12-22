@@ -31,6 +31,7 @@ from headmodel.build_model import build_model
 from physician_workspace import PhysicianWorkspace
 from workspace_login import SignIn, show_account_form, STORE_ERRORS
 from bundled_e5 import standard_root, with_standard_model
+from workbench_updates import INSTALLED_VERSION, UpdateButton
 from workspace_store import ROLES, WorkspaceStore
 
 
@@ -530,6 +531,9 @@ class Window(LauncherWindow):
             menu.addAction("Create local account…", self.create_local_account)
             menu.addAction("Open Physician workspace…", lambda: self.switch_account("physician"))
             menu.addSeparator()
+        if INSTALLED_VERSION and "--smoke-test" not in sys.argv:
+            self.updates = UpdateButton(self, menu, INSTALLED_VERSION)
+            header.insertWidget(header.indexOf(account_button), self.updates)
         menu.addAction("Switch account…", lambda: self.switch_account("choose"))
         menu.addAction("Sign out", lambda: self.switch_account("signin"))
 
@@ -1367,6 +1371,8 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName("MRI Workbench")
     app.setOrganizationName("TMS HeadSeg")
+    if INSTALLED_VERSION:
+        app.setApplicationVersion(INSTALLED_VERSION)
     apply_light_theme(app)
     if "--smoke-test" in sys.argv:
         with TemporaryDirectory(prefix="workbench-smoke-") as directory:

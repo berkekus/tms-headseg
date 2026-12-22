@@ -18,6 +18,11 @@ for module in source.glob("*.py"):
     code = code.replace("Path(__file__).resolve().parents[3]", home)
     code = code.replace('Path(__file__).resolve().parents[2] / "outputs/workbench/settings.json"',
                         home + ' / "settings.json"')
+    if standard and module.name == "workbench_updates.py":
+        version = sys.argv[sys.argv.index("--standard") + 1]
+        if code.count("INSTALLED_VERSION = None") != 1:
+            raise RuntimeError("Missing Standard version placeholder")
+        code = code.replace("INSTALLED_VERSION = None", f"INSTALLED_VERSION = {version!r}")
     if module.name == "launch.py":
         code = code.replace("root = here.parents[1]", "root = here")
     if module.name == "prototype.py":
