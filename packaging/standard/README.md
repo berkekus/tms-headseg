@@ -21,7 +21,7 @@ python packaging/standard/build.py outputs/E5-fold1.zip
 
 The build checks the SHA-256 of each file against [the allowlist](../../tools/mri_prototype/bundled_e5.py). Only the three named files enter the archive. Keep weights, user settings, scans and build products outside Git. Outputs go to `outputs/standard`. Use the installer and its SHA-256 file. The build folder is disposable.
 
-For CI, provide the same `E5-fold1.zip` as an approved release asset on tag `e5-fold1`. The [workflow](../../.github/workflows/standard-e5.yml) runs manually on the default branch or for a `workbench-standard-v*` tag. It checks the mounted Mac app or installs, tests and removes the Windows app on a fresh runner. Local Windows builds check the staged app without changing installed applications. Each job retains a separate installer and checksum artifact. The application never connects to GitHub to obtain weights.
+The [Windows workflow](../../.github/workflows/standard-e5.yml) takes the Apple Silicon DMG from release `workbench-standard-v0.2.0`. It checks the full image hash before extracting the three model files with 7-Zip, then checks each file. The model archive exists only on the builder. The workflow runs on the version tag or by manual dispatch once available on the default branch. It installs, tests and removes the Windows app on a fresh runner. Local Windows builds check the staged app without changing installed applications. Only the EXE and its checksum enter the workflow artifact. The installed application never contacts GitHub for weights. Anyone who can download the installers can extract the weights. Confirm distribution approval before publishing.
 
 ### Windows build kit
 

@@ -102,3 +102,5 @@ The local settings selected E5 for both roles in fresh sessions. Physician MRI i
 ## Standard installer — 2026-12-22
 
 The requested [Standard installation](../../packaging/standard/README.md) includes E5 fold 1 and an isolated CPU worker. In a clean worktree, the packaged worker generated a report and predictions on a synthetic 96³ volume. The Apple Silicon 0.2.0 image passed hdiutil verification, ad hoc signature verification, an isolated E5 network load and offscreen application startup from a read-only mount. The Workbench suite passed 146 tests including fresh accounts and relocated paths. The synthetic prediction was run before mounting. The mounted startup and model checks were separate. Windows x64 package resolution succeeded. This does not establish Windows installation, user acceptance, clinical performance or public distribution readiness.
+
+The Windows packaging input was reconstructed locally from the Apple Silicon DMG using 7-Zip. The extracted dataset, plans and fold 1 final checkpoint matched the original archive by SHA-256. This removes the separate model download from the release plan. Installer access includes access to the weights.
