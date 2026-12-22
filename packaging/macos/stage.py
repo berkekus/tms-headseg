@@ -13,7 +13,7 @@ if standard:
 for module in source.glob("*.py"):
     if module.name.startswith("test_"):
         continue
-    code = module.read_text()
+    code = module.read_text(encoding="utf-8")
     code = code.replace("Path(__file__).resolve().parents[1]", "Path(sys._MEIPASS)")
     code = code.replace("Path(__file__).resolve().parents[3]", home)
     code = code.replace('Path(__file__).resolve().parents[2] / "outputs/workbench/settings.json"',
@@ -32,4 +32,4 @@ for module in source.glob("*.py"):
                             'app.setApplicationName("MRI Workbench Standard")')
     if "Path(__file__).resolve().parents[" in code:
         raise RuntimeError(f"Unresolved source tree dependency in {module.name}")
-    (target / module.name).write_text(code)
+    (target / module.name).write_text(code, encoding="utf-8")

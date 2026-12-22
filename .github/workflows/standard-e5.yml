@@ -2,6 +2,7 @@ name: Build Workbench Standard for Windows from the Mac release
 on:
   workflow_dispatch:
   push:
+    branches: ["codex/e5-standard-installer"]
     tags: ["workbench-standard-v0.2.0"]
 permissions:
   contents: read
@@ -9,6 +10,8 @@ jobs:
   installer:
     runs-on: windows-2025
     timeout-minutes: 75
+    env:
+      PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

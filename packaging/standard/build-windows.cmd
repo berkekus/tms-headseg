@@ -1,5 +1,6 @@
 @echo off
 setlocal
+set "PYTHONUTF8=1"
 cd /d "%~dp0..\.."
 if not exist "outputs\E5-fold1.zip" (
   echo Missing reviewed build input outputs\E5-fold1.zip
