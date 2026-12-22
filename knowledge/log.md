@@ -1,5 +1,14 @@
 # Knowledge Update Log
 
+## 2026-12-22
+
+- **E5 trained, tuned, tested** ([EXP-013](experiments/e5-dkt31-finetune.md)): both 100-epoch folds finished on Colab; tuning on NKI-TRT-20 favoured fold 0 (region agreement 89.1% against 88.2%), but fold 0's five-tissue Dice on E4's 16 validation subjects is 0.886 (needs 0.902; fold 1 0.908), so K1 chose fold 1. Fold 1 run once on OASIS-TRT-20: region agreement 88.0% (E4 81.2%), precentral Dice 0.828, side 99.4%, 20 of 20 subjects improved; all five accepted thresholds met. The written fold-choice rule was set aside and the deviation is recorded. Workbench and `demo.py` are not switched; the model freeze is undecided.
+
+## 2026-12-18
+
+- **E5 Colab pilots** ([EXP-013](experiments/e5-dkt31-finetune.md)): both five-epoch pilots ran on an A100 (2026-12-16) from E4's weights with matching package hashes; validation complete (Dice 0.133 fold 0, 0.128 fold 1; tissues learned, regions not yet, as expected after five epochs). About 295 s per epoch, so roughly 8 h per 100-epoch fold there. The 100-epoch runs did not start: thresholds still proposed.
+- **Switch thresholds accepted**: the team accepted K1's E5 thresholds (region agreement ≥ 83.2%, precentral Dice ≥ 0.80, side ≥ 99.0%, tissue Dice ≥ 0.902 on E4's validation, ≥ 15 of 20 subjects improved) before any 100-epoch run. `E5_Colab.ipynb` rebuilt; it continues experiment `E5_Dataset005_001`.
+
 ## 2026-12-16
 
 - **Merge from main (K1 branch)**: main had used D-005 (Workbench UI skills) and EXP-012 (Workbench atlas), so the DKT31 decision became [D-006](decisions/006-e4-dkt31-regions.md) and E5 became [EXP-013](experiments/e5-dkt31-finetune.md). `E5_Colab.ipynb` now stores the thresholds file per state, so accepting them does not stop the running experiment.

@@ -1,6 +1,6 @@
 # Experiment Register
 
-- [EXP-013: E5, E4 Fine-Tuned to DKT31](e5-dkt31-finetune.md) — planned (D-006). E4's fair DKT31 baseline on OASIS-TRT-20: 81.2% region agreement, Dice 0.693; switch thresholds proposed, not accepted; no training yet.
+- [EXP-013: E5, E4 Fine-Tuned to DKT31](e5-dkt31-finetune.md) — completed, thresholds met (D-006). Fold 1 on OASIS-TRT-20 (run once, 2026-12-22): 88.0% region agreement against E4's 81.2%, precentral Dice 0.828, side 99.4%, tissue 0.908, 20 of 20 subjects improved. Workbench and `demo.py` not switched yet.
 - [EXP-012: Workbench atlas example and 3D controls](workbench-atlas-ui.md) — MNI152 atlas files, synthetic UI tests and native interaction checks on Windows.
 
 - [EXP-011: Region Volume Labels from charm Surfaces](region-volume-labels.md) — feasibility completed on four E2 training subjects: DK40 regions moved to gray-matter voxels in 5–7 s each, 68 compact regions. charm's left cortex is thin in all 18 local MultiAxial (stroke) runs, so those region labels are unreliable. Training is not decided.

@@ -60,7 +60,7 @@ E4's region map becomes DKT31: 31 regions per hemisphere, without hemisphere in 
 
 ## Still open (not part of this decision)
 
-- **Switch thresholds.** Following Ahmet's rule, they must be written before training. K1's proposal is in the team note; the team has not accepted it.
+- **Switch thresholds.** Following Ahmet's rule, they must be written before training. K1's proposal (`tools/e5_training/e5_thresholds.json`) was accepted by the team on 2026-12-18, before the 100-epoch runs.
 - **Single source in Workbench** (regions only from E4, one map). Proposed in the team note's addendum; undecided.
 - **Training variant**: manual labels only, or manual plus charm labels converted to DKT31. Proposed to compare both.
 - **Model freeze** before the project test hold-out opens.
