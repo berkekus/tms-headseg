@@ -1,7 +1,17 @@
 # Knowledge Update Log
 
+## 2026-12-22
+
+- **E5 trained, tuned, tested** ([EXP-013](experiments/e5-dkt31-finetune.md)): both 100-epoch folds finished on Colab; tuning on NKI-TRT-20 favoured fold 0 (region agreement 89.1% against 88.2%), but fold 0's five-tissue Dice on E4's 16 validation subjects is 0.886 (needs 0.902; fold 1 0.908), so K1 chose fold 1. Fold 1 run once on OASIS-TRT-20: region agreement 88.0% (E4 81.2%), precentral Dice 0.828, side 99.4%, 20 of 20 subjects improved; all five accepted thresholds met. The written fold-choice rule was set aside and the deviation is recorded. Workbench and `demo.py` are not switched; the model freeze is undecided.
+
+## 2026-12-18
+
+- **E5 Colab pilots** ([EXP-013](experiments/e5-dkt31-finetune.md)): both five-epoch pilots ran on an A100 (2026-12-16) from E4's weights with matching package hashes; validation complete (Dice 0.133 fold 0, 0.128 fold 1; tissues learned, regions not yet, as expected after five epochs). About 295 s per epoch, so roughly 8 h per 100-epoch fold there. The 100-epoch runs did not start: thresholds still proposed.
+- **Switch thresholds accepted**: the team accepted K1's E5 thresholds (region agreement ≥ 83.2%, precentral Dice ≥ 0.80, side ≥ 99.0%, tissue Dice ≥ 0.902 on E4's validation, ≥ 15 of 20 subjects improved) before any 100-epoch run. `E5_Colab.ipynb` rebuilt; it continues experiment `E5_Dataset005_001`.
+
 ## 2026-12-16
 
+- **Merge from main (K1 branch)**: main had used D-005 (Workbench UI skills) and EXP-012 (Workbench atlas), so the DKT31 decision became [D-006](decisions/006-e4-dkt31-regions.md) and E5 became [EXP-013](experiments/e5-dkt31-finetune.md). `E5_Colab.ipynb` now stores the thresholds file per state, so accepting them does not stop the running experiment.
 - [EXP-012](experiments/workbench-atlas-ui.md) adds the a2009s geometric examples, reference distances and multi-atlas review persistence checks.
 - [EXP-012](experiments/workbench-atlas-ui.md) records the single-step transfer of manual study points into Anatomy review.
 - Added [aphasia and depression reading notes](references/anatomical-localization-studies.md) and template-only exercise results in [EXP-012](experiments/workbench-atlas-ui.md).
@@ -18,9 +28,21 @@
 - Added [D-005](decisions/005-workbench-ui-skills.md) and a [team guide](../README.md#workbench-ui-skills-for-codex) for nine repository-scoped Workbench UI skills, including local catalog search and synthetic sign-in captures.
 - Built the [Apple Silicon trial](../packaging/macos/README.md) in a fresh Python 3.14 environment. Local checks passed for the read-only DMG, ad hoc signature, synthetic T1 and functional overlay, both atlases, VTK geometry and Qt startup. The manual workflow has not run on GitHub. No release was published.
 
+## 2026-12-14
+
+- **DKT31 decision**: The team accepted E4's move to DKT31 with Mindboggle fine-tuning ([D-006](decisions/006-e4-dkt31-regions.md)); thresholds, single source in Workbench and model freeze stay open. The team note records the decision.
+- **E5 plan and tools**: Added `tools/brain_regions/dkt.py` (DK40 → DKT31, 7 tests), `tools/brain_regions/mindboggle_score.py` (scorer moved from scratch, `--merge-dk-only`) and `tools/e5_training/` (labels, Dataset005 builder, two-fold fine-tuning from E4, batch prediction; 12 tests). E4's fair DKT31 baseline on OASIS-TRT-20: region agreement 81.2% (80.1% as DK40), Dice 0.693, precentral 0.805, side 99.4%. Switch thresholds proposed in `e5_thresholds.json`, not accepted. [EXP-013](experiments/e5-dkt31-finetune.md).
+- **E5 on Colab**: The user directed E5 training to Colab. Added `build_e5_package.py` (Dataset005 + split + manifest + E4 checkpoint, verified by hash and audit), `build_e5_notebook.py` (E4-style pinned environment, two folds, `-pretrained_weights`, threshold guard), `e5_data.py`, `e5_helpers.py` and 7 tests (19 E5 tests pass). Dataset005 built locally: 162 cases, fold 0 59/20, fold 1 126/36. Local fold-0 pilot (2026-12-15) loaded E4's weights and finished cleanly (tissues 0.86–0.95 pseudo Dice, regions ≈ 0 after five epochs, as expected for new heads). `handoff_e5.zip` (2.31 GB) and `E5_Colab.ipynb` built and verified.
+
 ## 2026-12-09
 
 - **Functional map intake**: Added Technical Workbench inspection of processed 3D maps on the paired T1 grid. Synthetic display and geometry rejection checks passed. Hospital data and the first clinical use case are pending. [Workflow](../tools/mri_prototype/README.md#inspect-a-processed-functional-map).
+
+## 2026-12-07
+
+- **Current state**: [current.md](current.md) now leads with E4: trained, Workbench Technical-only, anatomical test deferred, Mindboggle pilot next and model freeze undecided.
+- **Mindboggle pilot (E4)**: E4 on the 20 OASIS-TRT-20 subjects (external, manually edited DKT31 labels): mean region Dice 0.693 on 62 shared regions, cortex Dice 0.877, nearest-region agreement 80.1%, side 99.4%; precentral 0.80. charm on subjects 1–3 scored 0.695 against E4's 0.692 on the same subjects: E4 matches its teacher. Team note drafted proposing DKT31 and Mindboggle fine-tuning (undecided). [EXP-011](experiments/region-volume-labels.md).
+
 
 ## 2026-12-06
 

@@ -31,6 +31,22 @@ The [study guide](references/anatomical-localization-studies.md) offers two prov
 
 The local MNI152 demo supports DK40 and a2009s. Both workspaces now separate tissue, surface and region controls from camera reset. [EXP-012](experiments/workbench-atlas-ui.md) records 132 passing tests and native Windows checks. Anatomy review now links points to MRI slices, compares mesh area by atlas name and reopens compatible v3 JSON. The PDF can include the visible 3D rendering. Functional analysis remains separate. Physical touchpad and cross-platform review remain open.
 
+## E4 cortical regions and DKT31 — 2026-12-06/14
+
+**Trained (measured, validation only).** E4 (`Dataset004_E4Regions`: five tissues plus 34 DK40 regions without hemisphere) completed 100 epochs on the K1 desktop GPU. On the fixed 16 validation subjects, the mean region Dice is 0.810 for IXI and 0.805 for MultiAxial; entorhinal is the lowest region. Merged tissue Dice is 0.907, against 0.914 for E2. The test hold-out is still closed. [EXP-011](experiments/region-volume-labels.md).
+
+**Left/right.** The side comes from a mirror-symmetry plane fitted to each prediction. It agreed with charm's surfaces for 99.56% of region voxels; a plane along the image x axis agreed for 96.5%. [EXP-011](experiments/region-volume-labels.md).
+
+**Workbench (Technical Team only).** E4 is in the Technical model list and shows its regions in **3D view → Brain regions → DK40** without charm ([volume_regions](../tools/brain_regions/README.md#without-charm-regions-from-an-e4-prediction), [INFERENCE.md](../tools/mri_prototype/INFERENCE.md)). E3 and E4 cannot be saved as a physician setup. The automated suites pass (123 Workbench, 22 brain-region, 8 E4 inference). On the non-training Ernie T1, 84–85% of colored vertices match charm's own DK40 regions. That compares two methods; it is not an anatomical validation. An on-screen manual click-through has not been done. The user opened a PR from `feat/k1-region-labels`; team review is pending.
+
+**Anatomical accuracy (proposed, deferred).** Mindboggle-101 (CC BY 4.0; manually edited DKT31 labels, 31 of the 34 DK40 regions) is the candidate reference ([D21](references/datasets.md)). The user deferred the test on 2026-12-06 and agreed to the pilot on 2026-12-07. On the 20 OASIS-TRT-20 subjects, E4 reached a mean region Dice of 0.693 (precentral 0.80), 80.1% nearest-region agreement and 99.4% correct side; on 3 of them charm scored the same (0.695 against E4's 0.692), so the ceiling is the charm labels and the DK–DKT difference. Whether that is good enough for physicians is a team decision.
+
+**Decided 2026-12-14: DKT31.** The team accepted moving E4's regions to DKT31 and fine-tuning on Mindboggle's manual labels ([D-006](decisions/006-e4-dkt31-regions.md)). The successor is E5 ([EXP-013](experiments/e5-dkt31-finetune.md), [tools/e5_training](../tools/e5_training/README.md)); E4 stays in use until E5 passes the switch thresholds. E4's fair DKT31 baseline on OASIS-TRT-20 is 81.2% region agreement (Dice 0.693, precentral 0.805, side 99.4%).
+
+**E5 result (measured 2026-12-22).** Both 100-epoch folds trained on Colab. K1 chose fold 1 (fold 0 had higher NKI-TRT-20 region agreement but missed the tissue threshold, 0.886 against 0.902). Fold 1, run once on OASIS-TRT-20, met all five accepted switch thresholds: region agreement 88.0% (E4 81.2%, needed 83.2%), precentral Dice 0.828, side 99.4%, tissue Dice 0.908 on E4's 16 validation subjects, 20 of 20 subjects above E4 ([EXP-013](experiments/e5-dkt31-finetune.md)). By the accepted rule E5 replaces E4 as the region model.
+
+**Next.** Nothing is switched yet: Workbench and `demo.py` still use E4 (changes belong to Mert and İlayda), and which model to freeze before the test hold-out opens is undecided, as is Workbench showing regions from one source only (team note addendum). E5 has been checked only against Mindboggle's manual labels; physician-facing use still needs anatomical testing.
+
 ## Functional map intake — 2026-12-09
 
 Technical Workbench can inspect a supplied 3D activation or connectivity map on its paired T1 grid. Synthetic verification covered left/right orientation, signed colors, threshold, opacity, and rejection of invalid inputs. The initial hospital handoff needs the matching T1 and either a documented processed map or a description of the available raw acquisition and protocol. Registration, functional target selection, and clinical evaluation remain separate. [Workflow](../tools/mri_prototype/README.md#inspect-a-processed-functional-map).
