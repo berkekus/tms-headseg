@@ -3,10 +3,12 @@ import json
 import re
 import sys
 
-from PySide6.QtCore import QSettings, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import QSettings, QSize, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices, QIcon
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 from PySide6.QtWidgets import QMenu, QMessageBox, QPushButton
+
+from visual_theme import ASSETS
 
 # The Standard staging step substitutes the installer version here.
 INSTALLED_VERSION = None
@@ -41,6 +43,8 @@ class UpdateButton(QPushButton):
     def __init__(self, parent, account_menu, installed, settings=None):
         super().__init__("Update available", parent)
         self.setObjectName("primary")
+        self.setIcon(QIcon(str(ASSETS / "download.svg")))
+        self.setIconSize(QSize(16, 16))
         self.hide()
         self.installed = installed
         self.settings = settings if settings is not None else QSettings()

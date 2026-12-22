@@ -274,7 +274,7 @@ def stylesheet(dark=False):
         QWidget#disclosureBody { background: #ffffff; border: 1px solid #bfd8d1; border-radius: 10px; }
         QPushButton:disabled, QPushButton#primary:disabled, QPushButton#stopAction:disabled {
             color: #8b98a6; background: #eef2f6; border-color: #e1e7ee; }
-        QToolButton#importOptions { background: #ffffff; border: 2px solid #d6e0e8; border-radius: 9px;
+        QToolButton#importOptions { min-width: 64px; background: #ffffff; border: 2px solid #d6e0e8; border-radius: 9px;
                                     padding-right: 30px; color: #425a70; }
         QToolButton#importOptions:hover, QToolButton#importOptions[menuOpen="true"] { background: #e8f6f3; border-color: #0f766e; color: #115e59; }
         QToolButton#importOptions[attention="true"] { background: #fff7e6; border-color: #d7a54d; color: #85500c; }
