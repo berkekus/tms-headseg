@@ -22,3 +22,7 @@ python packaging/standard/build.py outputs/E5-fold1.zip
 The build checks the SHA-256 of each file against [the allowlist](../../tools/mri_prototype/bundled_e5.py). Only the three named files enter the archive. Keep weights, user settings, scans and build products outside Git. Outputs go to `outputs/standard`. Use the installer and its SHA-256 file. The build folder is disposable.
 
 For CI, provide the same `E5-fold1.zip` as an approved release asset on tag `e5-fold1`. The [workflow](../../.github/workflows/standard-e5.yml) runs manually on the default branch or for a `workbench-standard-v*` tag. It checks the mounted Mac app or installs, tests and removes the Windows app on a fresh runner. Local Windows builds check the staged app without changing installed applications. Each job retains a separate installer and checksum artifact. The application never connects to GitHub to obtain weights.
+
+### Windows build kit
+
+On a Windows x64 **build machine**, unpack the private build kit to a short writable path such as `C:\E5`. Install uv and Inno Setup 6. Run `packaging\standard\build-windows.cmd` from a command prompt. The kit includes the verified model archive under `outputs`. Dependencies download at build time. Give users only the tested EXE, never the development kit. An EXE produced locally still needs a clean Windows installation test.
