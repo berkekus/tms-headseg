@@ -8,7 +8,8 @@ from PySide6.QtWidgets import (
     QLabel, QLineEdit, QMessageBox, QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from visual_theme import Choice, DisplayControls, dismiss_button, notice_icon, style_notice_icon, refresh_style, centered_page, compact_action
+from remembered_session import DAYS
+from visual_theme import RowCheckBox, Choice, DisplayControls, dismiss_button, notice_icon, style_notice_icon, refresh_style, centered_page, compact_action
 from workspace_store import MIN_PASSWORD_LENGTH, ROLES
 
 
@@ -281,6 +282,17 @@ class SignIn(QDialog):
             field.setAccessibleName(label)
             form_layout.addWidget(heading)
             form_layout.addWidget(field)
+        remember_row = QVBoxLayout()
+        remember_row.setSpacing(2)
+        self.remember = RowCheckBox(f"Remember me for {DAYS} days")
+        self.remember.setChecked(False)
+        warning = QLabel("Leave unchecked on shared computers.")
+        warning.setObjectName("subtitle")
+        warning.setWordWrap(True)
+        self.remember.setAccessibleDescription(warning.text())
+        remember_row.addWidget(self.remember)
+        remember_row.addWidget(warning)
+        form_layout.addLayout(remember_row)
         self.error = AccountNotice()
         form_layout.addWidget(self.error)
         buttons = QHBoxLayout()
@@ -369,6 +381,7 @@ class SignIn(QDialog):
 
     def choose_role(self, role):
         self.role = role
+        self.remember.setChecked(False)
         self.header.show()
         self.role_label.setText(f"{ROLES[role]} workspace")
         self.error.message.clear()

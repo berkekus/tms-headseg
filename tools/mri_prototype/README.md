@@ -63,6 +63,12 @@ SimNIBS must be installed separately to create a model. MRI and existing-model i
 4. Use **Tissues**, **Surface**, and **Brain regions** in the 3D inspector. **Reset camera** restores the default orientation and fits the visible geometry. The available controls depend on the result. Tissue detail and smoothing use segmentation labels. Atlas colors, region visibility, click-to-identify, and M1/DLPFC highlighting use compatible CHARM cortical surfaces and locally available atlas data. Eye surfaces are listed when present in the model.
 5. Select **Save view** to keep the camera, tissue settings, slices, overlays, active atlas, and confirmed reviews with their notes in one named view. **Back to studies** is at the lower right of an open study and prompts about unsaved view changes. **Open saved study** reopens the linked result and the active saved view. If the source moved, **Locate original MRI** verifies the file before opening it. Keep the original NIfTI and result files in place for subsequent review.
 
+### Remember me
+
+Both roles can select **Remember me for 7 days** when signing in. This is off by default. Use it only in a private operating-system account. Anyone using that OS account can reopen the remembered workspace. The app returns to the workspace home after closing and reopening. It does not restore an unsaved study. Choose **Sign out** or **Switch account** to revoke the remembered sign-in. Expiry applies at the next launch and never interrupts a running study.
+
+The app stores a random token in macOS Keychain or Windows Credential Manager and a matching verifier in the local profile. The password is never saved by this option. A locked credential store, missing token, expired session or changed account credentials require a new sign-in. The seven-day period begins at password sign-in and does not extend when the app reopens.
+
 Accounts, workstation settings, and saved-study records are local to the operating-system user profile. The Workbench checks roles and study ownership inside the application. Files accessible to the operating-system user remain accessible outside the application. Study records link to existing files and generated results on this workstation.
 
 Segmentation results start with **1-voxel surface detail** and **0.50 surface smoothing** in both workspaces, including results reopened without a saved view. Users can change them; saved views keep their explicit settings. Imported meshes retain their original geometry.

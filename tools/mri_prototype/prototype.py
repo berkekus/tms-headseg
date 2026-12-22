@@ -33,6 +33,7 @@ from workspace_login import SignIn, show_account_form, STORE_ERRORS
 from bundled_e5 import standard_root, with_standard_model
 from workbench_updates import INSTALLED_VERSION, UpdateButton
 from workspace_store import ROLES, WorkspaceStore
+import remembered_session
 
 
 class LoadTask(QThread):
@@ -1284,6 +1285,13 @@ class Window(LauncherWindow):
             event.ignore()
             return
         super().closeEvent(event)
+        if event.isAccepted() and self.switching_account and self.store is not None:
+            try:
+                remembered_session.forget(self.store)
+            except STORE_ERRORS:
+                event.ignore()
+                QMessageBox.warning(self, "Sign out failed", "Could not clear the remembered sign-in. Please try again.")
+                return
         if event.isAccepted() and hasattr(self, "updates") and not self.updates.before_close():
             event.ignore()
             return
@@ -1323,6 +1331,13 @@ class WorkspaceSession(QObject):
 
     def start(self):
         technical_cli = any(option in self.startup_args for option in ("--model", "--ernie", "--batch", "--batch-output"))
+        try:
+            account = remembered_session.restore(self.store)
+        except STORE_ERRORS:
+            account = None
+        if account and (not technical_cli or account.role == "technical"):
+            self.open_workspace(account)
+            return
         self.open_sign_in("technical" if technical_cli else None, animate=True)
 
     def open_sign_in(self, role=None, *, animate=False):
@@ -1332,12 +1347,24 @@ class WorkspaceSession(QObject):
 
     def finish_sign_in(self, _):
         account = self.dialog.account
+        remember = self.dialog.remember.isChecked()
         full_screen = self.dialog.isFullScreen()
         self.dialog.deleteLater()
         self.dialog = None
         if account is None:
             self.app.quit()
             return
+        try:
+            if remember:
+                remembered_session.remember(self.store, account)
+            else:
+                remembered_session.forget(self.store)
+        except STORE_ERRORS:
+            QMessageBox.warning(None, "Remember me unavailable",
+                                "Could not save your sign-in preference. Check the system credential store and local storage.")
+        self.open_workspace(account, full_screen)
+
+    def open_workspace(self, account, full_screen=False):
         try:
             authenticated = Window(self.store, account)
         except STORE_ERRORS as error:

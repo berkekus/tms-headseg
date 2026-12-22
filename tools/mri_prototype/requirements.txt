@@ -8,3 +8,4 @@ vtk>=9.5,<10
 pyvistaqt>=0.13.1,<0.14
 scikit-image==0.26.0
 cryptography==49.0.0
+keyring==25.7.0

@@ -101,7 +101,7 @@ def windows_installer(app, version):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("archive", type=Path)
-    parser.add_argument("--version", default="0.2.2")
+    parser.add_argument("--version", default="0.2.3")
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", args.version):
         parser.error("Expected a numeric version like 0.2.0")
