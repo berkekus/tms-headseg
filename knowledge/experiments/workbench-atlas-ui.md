@@ -124,3 +124,7 @@ The 0.2.2 branch passed 157 Workbench tests on macOS. A local Qt test used an ac
 ### Remembered sign-in
 
 The local 0.2.3 branch passed 163 Workbench tests on macOS. Disposable profiles tested reopening, explicit and cancelled sign-out, fixed expiration, changed credentials and roles, a locked vault and an unchecked sign-in. A separate native Keychain test saved, restored and removed a random token for a temporary profile. The Apple Silicon app passed signature, E5 loading and startup checks including construction of the bundled Keychain backend. Windows Credential Manager and human testing of this build remain unverified.
+
+## Standard release numbering
+
+The public successor to 0.2.0 is 0.2.1. Earlier checks refer to internal builds numbered 0.2.1 through 0.2.3. The release combines all three feature sets through 20f2c0e. Internal testers must install the public build manually because the updater compares numeric versions.

@@ -6,7 +6,7 @@ A local PySide6 desktop tool for inspecting NIfTI MRI, reopening SimNIBS head mo
 
 [Workbench Standard](../../packaging/standard/README.md) includes the E5 fold 1 CPU runtime. Install the application, sign in as Physician, open a T1 MRI and select **Build 3D view · E5**. No model folder, Python environment or internet connection is needed for this operation. The following instructions are for source installations.
 
-Standard builds from 0.2.1 show [update notifications](../../packaging/standard/README.md#update-notifications) in both roles. From 0.2.2, signed installers download inside Workbench and the user chooses when to restart. Use the account menu for manual checks and the automatic check preference. Source and Trial sessions do not poll GitHub.
+Standard builds from 0.2.1 show [update notifications](../../packaging/standard/README.md#update-notifications) in both roles. In the public 0.2.1 release, signed installers download inside Workbench and the user chooses when to restart. Use the account menu for manual checks and the automatic check preference. Source and Trial sessions do not poll GitHub.
 
 ## Run
 
