@@ -2,6 +2,8 @@
 
 ## 2026-12-23
 
+- Added [signed in-app updates](../packaging/standard/README.md#prepare-a-signed-update) and recorded [platform checks](experiments/workbench-atlas-ui.md#in-app-installer-checks).
+
 - Marked MRI Workbench v0.2.0 Latest without changing its publication date or installers. Added [update notifications](../packaging/standard/README.md#update-notifications) to the next Standard build. See [desktop checks](experiments/workbench-atlas-ui.md#standard-update-checks).
 
 ## 2026-12-22

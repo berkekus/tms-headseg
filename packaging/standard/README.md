@@ -10,9 +10,24 @@ This research build has no clinical validation. The Mac build uses an ad hoc sig
 
 Standard builds from 0.2.1 check the public GitHub Latest release three seconds after opening a workspace and every six hours while it stays open. Both roles can disable **Automatically check for updates** or choose **Check for updates…** in the account menu. The preference belongs to the local OS user. The request contains no account, scan or file data. GitHub receives a normal HTTPS request including the network address. Offline checks fail quietly. MRI processing stays local.
 
-**Update available** opens a menu with a platform download, release notes and **Remind me later**. Dismissal lasts for the open workspace and version. A manual check can show it again. The default browser handles downloads. Close Workbench and run the installer yourself. The application never runs a downloaded file. Users of 0.2.0 must install a newer build manually once.
+From 0.2.2, choose **Update available → Download vX.Y.Z in Workbench**. Keep working while the installer downloads, or select **Cancel download**. Once verified, choose **Restart to update → Install and restart**. Finish active jobs first. The usual unsaved-study prompt still applies. Closing or signing out without selecting installation discards the download. A failed download can be retried. Release notes open in the browser.
+
+Versions 0.2.0 and 0.2.1 need one manual installation of a build with this updater. On macOS, drag the app from the DMG into a writable Applications folder. The installer helper waits for exit, verifies the downloaded image again and checks the candidate bundle ID, version and code signature before swapping. It attempts to restore the previous bundle if the move or launch request fails. On Windows the per-user installer waits for Workbench to close and relaunches it in the same location. It does not reboot the PC. The user database and results live outside the installed app.
+
+### Prepare a signed update
 
 For version X.Y.Z use a published Latest release with tag `workbench-standard-vX.Y.Z`. Attach `Workbench-E5-X.Y.Z-arm64.dmg` for Apple Silicon and `Workbench-E5-X.Y.Z-x64.exe` for Windows. A platform receives no notice until its matching installer is uploaded. Pass `--version X.Y.Z` to build.py for both platforms. The packaging check compares the embedded app version with the requested version.
+
+On the release computer, run the following after reviewing and testing the final installers. Use the actual version in both filenames.
+
+```sh
+python packaging/standard/sign_update.py Workbench-E5-X.Y.Z-arm64.dmg
+python packaging/standard/sign_update.py Workbench-E5-X.Y.Z-x64.exe
+```
+
+Copy both emitted HTML comments verbatim into the raw release description before publishing. Each Ed25519 signature binds an exact installer filename and its SHA-256. The download is offered in-app only when the matching signature verifies against the bundled public key and the GitHub asset digest. A missing signature leaves the browser option available. Workbench rejects a mismatched download before installation. This authorization is separate from Apple's Developer ID and Windows Authenticode.
+
+The release workstation stores its local signing key at `~/.config/mri-workbench-release/signing.key`. Protect and back it up separately with restricted access. Never include it in Git, CI artifacts or installer archives. Losing it requires a manual installer with a new public key.
 
 ## Build from the source root
 
