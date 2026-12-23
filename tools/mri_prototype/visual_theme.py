@@ -289,10 +289,10 @@ def stylesheet(dark=False):
         QMenu::indicator { width: 17px; height: 17px; border: 1px solid #aebfca; border-radius: 4px; }
         QMenu::indicator:checked { image: url("__ICONS__/check.svg"); background: #0f766e; border-color: #0f766e; }
         QMenu::separator { height: 1px; background: #e0e7ed; margin: 6px 4px; }
-        QMenu#accountMenu { background: #ffffff; border: 1px solid #d6e0e8; border-radius: 9px; padding: 4px; }
-        QMenu#accountMenu::item { min-width: 145px; padding: 8px 16px; color: #334b61; }
-        QMenu#accountMenu::item:selected { background: #e8f6f3; color: #115e59; }
-        QMenu#accountMenu::separator { margin: 4px 6px; }
+        QMenu#settingsMenu { background: #ffffff; border: 1px solid #d6e0e8; border-radius: 9px; padding: 4px; }
+        QMenu#settingsMenu::item { min-width: 145px; padding: 8px 16px; color: #334b61; }
+        QMenu#settingsMenu::item:selected { background: #e8f6f3; color: #115e59; }
+        QMenu#settingsMenu::separator { margin: 4px 6px; }
         QLineEdit, QDoubleSpinBox, QComboBox { background: #ffffff; border: 1px solid #c5d3df; border-radius: 8px; padding: 8px; color: #243449; }
         QLineEdit:focus, QDoubleSpinBox:focus, QComboBox:focus { border-color: #0f766e; background: #f6fffc; }
         QLineEdit:disabled, QDoubleSpinBox:disabled, QComboBox:disabled { background: #edf2f6; color: #7d8d9b; border-color: #dce4ec; }
@@ -344,7 +344,7 @@ def stylesheet(dark=False):
 
 
 class DisplayControls:
-    """Shared window controls. Theme follows the session across sign-in and sign-out."""
+    """Shared window controls."""
 
     def __init__(self, window, header):
         self.window = window

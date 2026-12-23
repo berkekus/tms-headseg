@@ -14,12 +14,11 @@ from model import DEFAULT_SURFACE_STEP, DEFAULT_SURFACE_SMOOTHING, load_e1_model
 from mesh_viewer import regions_module
 from volume import load_volume
 from visual_theme import set_message, centered_page, compact_action
-from workspace_login import STORE_ERRORS
-from workspace_store import STUDY_KINDS, fingerprint, result_identity
+from workspace_store import STORE_ERRORS, STUDY_KINDS, fingerprint, result_identity
 
 
 MRI_FILTER = "NIfTI images (*.nii *.nii.gz)"
-MANAGED_FOLDER = ".workbench-users"
+MANAGED_FOLDER = "workbench-results"
 
 
 def source_name(source):
@@ -30,11 +29,10 @@ def source_name(source):
 
 
 class PhysicianWorkspace(QObject):
-    def __init__(self, window, store, account, setup, header, layout):
+    def __init__(self, window, store, setup, header, layout):
         super().__init__(window)
         self.window = window
         self.store = store
-        self.account = account
         self.setup = setup or {}
         self.study_id = None
         self.source_path = None
@@ -241,10 +239,6 @@ class PhysicianWorkspace(QObject):
 
     def allowed_path(self, path):
         path = Path(path).expanduser().resolve()
-        parts = path.parts
-        for index, part in enumerate(parts[:-1]):
-            if part.casefold() == MANAGED_FOLDER and parts[index + 1] != self.account.id:
-                raise PermissionError("This file belongs to another Workbench account.")
         return path
 
     def load_source(self, path, expected=None):
@@ -279,11 +273,11 @@ class PhysicianWorkspace(QObject):
     def reset_view_record(self, result=None):
         self.result_id = result
         self.baseline = None
-        self.view_name, self.saved_views = self.store.views(self.account, result) if result else (None, {})
+        self.view_name, self.saved_views = self.store.views(result) if result else (None, {})
 
     def source_loaded(self, loaded):
         volume, digest = loaded
-        self.study_id = self.store.remember_source(self.account, volume.path, digest)
+        self.study_id = self.store.remember_source(volume.path, digest)
         self.source_path, self.source_digest = volume.path, digest
         self.reset_view_record()
         w = self.window
@@ -320,7 +314,7 @@ class PhysicianWorkspace(QObject):
         root = Path(value).expanduser().resolve() if value else self.store.directory / "results"
         if any((parent / ".git").exists() for parent in (root, *root.parents)):
             raise ValueError("Technical Team must configure an output folder outside Git.")
-        path = self.allowed_path(root / MANAGED_FOLDER / self.account.id)
+        path = self.allowed_path(root / MANAGED_FOLDER)
         path.mkdir(parents=True, exist_ok=True, mode=0o700)
         return path
 
@@ -418,7 +412,7 @@ class PhysicianWorkspace(QObject):
 
     def new_prediction_loaded(self, loaded):
         model, digest = loaded
-        result = self.store.add_result(self.account, self.study_id, "prediction", model.labels[0],
+        result = self.store.add_result(self.study_id, "prediction", model.labels[0],
                                        digest, model.units_assumed)
         self.show_model(model, result)
 
@@ -432,7 +426,7 @@ class PhysicianWorkspace(QObject):
 
     def new_head_loaded(self, loaded):
         model, digest = loaded
-        result = self.store.add_result(self.account, self.study_id, "head", model.directory, digest)
+        result = self.store.add_result(self.study_id, "head", model.directory, digest)
         self.show_model(model, result)
 
     def open_head_model(self):
@@ -444,9 +438,9 @@ class PhysicianWorkspace(QObject):
                 model = load_model(self.allowed_path(folder))
                 source = self.allowed_path(model.volume.path)
                 digest = fingerprint(source)
-                study = self.store.remember_source(self.account, source, digest)
-                result = self.store.add_result(self.account, study, "head", model.directory, result_identity(model))
-                name, views = self.store.views(self.account, result)
+                study = self.store.remember_source(source, digest)
+                result = self.store.add_result(study, "head", model.directory, result_identity(model))
+                name, views = self.store.views(result)
                 state = views.get(name)
                 regions = (regions_module().subject_regions(model.directory, state["atlas"])
                            if state and state["atlas"] else None)
@@ -462,7 +456,7 @@ class PhysicianWorkspace(QObject):
         if self.window.busy:
             return
         try:
-            studies = self.store.studies(self.account)
+            studies = self.store.studies()
         except STORE_ERRORS as error:
             self.window.show_notice("error", "Studies unavailable", str(error))
             return
@@ -503,12 +497,12 @@ class PhysicianWorkspace(QObject):
 
     def open_record(self, study_id, source, result_id=None, view_name=None):
         try:
-            study, results = self.store.study(self.account, study_id)
+            study, results = self.store.study(study_id)
             selected = result_id or study["active_result"]
             result = next((entry for entry in results if entry["id"] == selected), None)
             if selected and result is None:
                 raise ValueError("The result is unavailable.")
-            preferred, views = self.store.views(self.account, selected) if selected else (None, {})
+            preferred, views = self.store.views(selected) if selected else (None, {})
             if view_name and view_name not in views:
                 raise ValueError("The saved view is unavailable.")
             view_name = view_name or preferred
@@ -545,11 +539,11 @@ class PhysicianWorkspace(QObject):
                 self.source_loaded(data)
                 return
             model, regions, original = data
-            self.study_id = self.store.remember_source(self.account, original, study["digest"])
+            self.study_id = self.store.remember_source(original, study["digest"])
             self.source_path, self.source_digest = original, study["digest"]
-            self.store.activate_result(self.account, self.study_id, selected)
+            self.store.activate_result(self.study_id, selected)
             if view_name:
-                self.store.activate_view(self.account, selected, view_name)
+                self.store.activate_view(selected, view_name)
             self.show_model(model, selected, state, regions)
 
         self.window.run_task(read, loaded, activity="Opening the study and its saved result")
@@ -625,9 +619,9 @@ class PhysicianWorkspace(QObject):
                 return False
         try:
             state = self.view_state()
-            self.view_name = self.store.save_view(self.account, self.result_id, name, state,
+            self.view_name = self.store.save_view(self.result_id, name, state,
                                                   replace=bool(self.view_name and not new))
-            _, self.saved_views = self.store.views(self.account, self.result_id)
+            _, self.saved_views = self.store.views(self.result_id)
         except STORE_ERRORS as error:
             self.window.show_notice("error", "View could not be saved", str(error))
             return False
@@ -693,7 +687,7 @@ class PhysicianWorkspace(QObject):
     def fill_results_menu(self):
         self.results_menu.clear()
         try:
-            _, results = self.store.study(self.account, self.study_id)
+            _, results = self.store.study(self.study_id)
         except STORE_ERRORS as error:
             self.window.show_notice("error", "Results unavailable", str(error))
             return

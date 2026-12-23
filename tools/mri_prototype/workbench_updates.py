@@ -41,7 +41,7 @@ def available_release(data, installed, platform):
 
 
 class UpdateButton(QPushButton):
-    def __init__(self, parent, account_menu, installed, settings=None):
+    def __init__(self, parent, settings_menu, installed, settings=None):
         super().__init__("Update available", parent)
         self.setObjectName("primary")
         self.setIcon(QIcon(str(ASSETS / "download.svg")))
@@ -57,12 +57,12 @@ class UpdateButton(QPushButton):
         self.install_requested = False
         self.options = QMenu(self)
         self.setMenu(self.options)
-        self.manual = account_menu.addAction("Check for updates…", self.check_manual)
-        self.automatic = account_menu.addAction("Automatically check for updates")
+        self.manual = settings_menu.addAction("Check for updates…", self.check_manual)
+        self.automatic = settings_menu.addAction("Automatically check for updates")
         self.automatic.setCheckable(True)
         self.automatic.setChecked(self.settings.value("updates/automatic", True, type=bool))
         self.automatic.toggled.connect(self.toggle)
-        account_menu.addSeparator()
+        settings_menu.addSeparator()
         self.timer = QTimer(self)
         self.timer.setInterval(6 * 60 * 60 * 1000)
         self.timer.timeout.connect(self.check)

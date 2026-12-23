@@ -1,4 +1,4 @@
-"""Render Workbench login states in a fresh offscreen Qt process."""
+"""Render Workbench workspaces in a fresh offscreen Qt process."""
 
 import argparse
 import json
@@ -27,7 +27,7 @@ def main():
     from PySide6.QtGui import QFontDatabase, QFontInfo, QFontMetrics
     from PySide6.QtWidgets import QApplication
     from visual_theme import apply_light_theme
-    from workspace_login import SignIn
+    from prototype import Window
     from workspace_store import WorkspaceStore
 
     app = QApplication([])
@@ -39,23 +39,19 @@ def main():
     if not QFontMetrics(app.font()).inFont("A"):
         raise RuntimeError("No usable Qt font. Set QT_QPA_FONTDIR to a local font directory.")
     apply_light_theme(app)
-    out = Path(tempfile.mkdtemp(prefix="workbench-login-"))
+    out = Path(tempfile.mkdtemp(prefix="workbench-preview-"))
     report = {
         "directory": str(out), "os": platform.system(), "qt": qVersion(),
         "font": QFontInfo(app.font()).family(), "requested": vars(args), "screens": {},
     }
     with tempfile.TemporaryDirectory() as store_dir:
         store = WorkspaceStore(store_dir)
-        for role in (None, "physician", "technical"):
-            name = role or "selection"
-            dialog = SignIn(store, role=role, animate=False)
+        for name in ("physician", "technical"):
+            dialog = Window(store, technical=name == "technical")
             try:
                 dialog.resize(args.width, args.height)
                 dialog.show()
                 app.processEvents()
-                page = dialog.form if role else dialog.selection
-                if dialog.stack.currentWidget() is not page or dialog.role != role:
-                    raise RuntimeError(f"Unexpected sign-in state for {name}")
                 image = dialog.grab()
                 path = out / f"{name}.png"
                 if image.isNull() or not image.save(str(path), "PNG"):

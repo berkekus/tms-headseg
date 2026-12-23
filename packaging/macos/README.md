@@ -15,7 +15,7 @@ packaging/macos/build.sh 0.1.0
 
 The script stages a copy under `outputs/macos/build.*` to adapt paths for a read-only application bundle. It leaves the desktop source and development environments intact. Each build keeps its own intermediate files for inspection. Reusing a version replaces its local DMG and checksum after verification.
 
-The script verifies the image and ad hoc signature, mounts it read-only and launches the packaged app with synthetic NIfTI data. It checks both atlases, VTK geometry, Qt resources, the main window and sign-in startup. It does not test live GPU rendering or inference. Open the DMG and drag the app to Applications for a manual check. Gatekeeper can block downloaded copies. Public distribution still needs Developer ID signing, notarization and a review of redistribution rights.
+The script verifies the image and ad hoc signature, mounts it read-only and launches the packaged app with synthetic NIfTI data. It checks both atlases, VTK geometry, Qt resources, the main window and direct startup. It does not test live GPU rendering or inference. Open the DMG and drag the app to Applications for a manual check. Gatekeeper can block downloaded copies. Public distribution still needs Developer ID signing, notarization and a review of redistribution rights.
 
 ## Team review
 

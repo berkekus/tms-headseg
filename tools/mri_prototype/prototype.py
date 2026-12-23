@@ -5,7 +5,7 @@ from html import escape
 import sys
 from tempfile import TemporaryDirectory
 
-from PySide6.QtCore import QElapsedTimer, QObject, QStandardPaths, QThread, QTimer, Qt, Signal
+from PySide6.QtCore import QElapsedTimer, QStandardPaths, QThread, QTimer, Qt, Signal
 from PySide6.QtGui import QAction, QActionGroup
 from PySide6.QtWidgets import (
     QApplication, QDialog, QDialogButtonBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QMenu,
@@ -29,11 +29,9 @@ from visual_theme import apply_light_theme, center_page_content, centered_page, 
 
 from headmodel.build_model import build_model
 from physician_workspace import PhysicianWorkspace
-from workspace_login import SignIn, show_account_form, STORE_ERRORS
 from bundled_e5 import standard_root, with_standard_model
 from workbench_updates import INSTALLED_VERSION, UpdateButton
-from workspace_store import ROLES, WorkspaceStore
-import remembered_session
+from workspace_store import STORE_ERRORS, WorkspaceStore
 
 
 class LoadTask(QThread):
@@ -52,9 +50,7 @@ class LoadTask(QThread):
 
 
 class Window(LauncherWindow):
-    session_closed = Signal(bool)
-
-    def __init__(self, store=None, account=None):
+    def __init__(self, store=None, *, technical=False):
         configure_surface_format()
         super().__init__()
         self.cancel_button.clicked.disconnect()
@@ -76,9 +72,8 @@ class Window(LauncherWindow):
         self.inference = None
         self.batch = None
         self.physician = None
-        self.store, self.account = store, account
-        self.switching_account = False
-        self.next_workspace = "choose"
+        self.store = store
+        self.technical = technical or store is None
         self.setWindowTitle("MRI Workbench")
         self.resize(1440, 900)
         self.setMinimumSize(1100, 740)
@@ -231,12 +226,7 @@ class Window(LauncherWindow):
         self.activity_timer.timeout.connect(self.refresh_activity)
         self.tabs = QTabWidget()
         layout.addWidget(self.tabs)
-        if account is not None and account.role == "technical":
-            self.workspace_pages = QStackedWidget()
-            self.workspace_pages.addWidget(root)
-            self.setCentralWidget(self.workspace_pages)
-        else:
-            self.setCentralWidget(root)
+        self.setCentralWidget(root)
 
         inspection = QWidget()
         row = QHBoxLayout(inspection)
@@ -450,7 +440,7 @@ class Window(LauncherWindow):
         self.mesh_view.detail_requested.connect(self.change_surface_detail)
         self.mesh_view.regions_requested.connect(self.change_regions)
         self.tabs.addTab(self.mesh_view, "3D view")
-        self.inference = InferencePanel(technical=account is None or account.role == "technical")
+        self.inference = InferencePanel(technical=self.technical)
         self.inference_scroll = QScrollArea()
         self.inference_scroll.setWidgetResizable(True)
         self.inference_scroll.setWidget(self.inference)
@@ -489,12 +479,12 @@ class Window(LauncherWindow):
             panel.slider.valueChanged.connect(lambda index, axis=panel.axis: self.mesh_view.move_plane(axis, index))
         self.update_controls()
         self.display = DisplayControls(self, header)
-        if account is not None:
+        if store is not None:
             self.configure_workspace(header, layout)
 
     def configure_workspace(self, header, layout):
-        setup = with_standard_model(self.store.setup(self.account), standard_root())
-        physician = self.account.role == "physician"
+        setup = with_standard_model(self.store.setup(), standard_root())
+        physician = not self.technical
         if physician:
             self.inference.python.clear()
             self.inference.model.clear()
@@ -509,34 +499,27 @@ class Window(LauncherWindow):
             for key, field in (("charm", self.charm), ("charm_output", self.output)):
                 if key in setup:
                     field.setText(setup[key])
-        account_button = self.account_button = QToolButton()
-        identity = f"{ROLES[self.account.role]} / {self.account.username}"
-        account_button.setToolTip(identity)
-        account_button.setAccessibleName(identity)
-        account_button.setText(account_button.fontMetrics().elidedText(identity, Qt.TextElideMode.ElideRight, 155))
-        account_button.setObjectName("importOptions")
-        account_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        menu = QMenu(account_button)
-        menu.setObjectName("accountMenu")
-        menu.setFont(account_button.font())
-        account_button.setMenu(menu)
-        header.addWidget(account_button)
+        settings_button = QToolButton()
+        settings_button.setText("Settings")
+        settings_button.setObjectName("importOptions")
+        settings_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        menu = QMenu(settings_button)
+        menu.setObjectName("settingsMenu")
+        menu.setFont(settings_button.font())
+        settings_button.setMenu(menu)
+        if not physician or INSTALLED_VERSION:
+            header.addWidget(settings_button)
         if physician:
             self.inference.mri.clear()
             self.notifications.setFixedHeight(80)
-            self.physician = PhysicianWorkspace(self, self.store, self.account, setup, header, layout)
+            self.physician = PhysicianWorkspace(self, self.store, setup, header, layout)
         else:
             output = setup.get("output", "") if setup is not None else self.inference.output.text()
             self.inference.add_physician_setup(output, self.save_workstation_setup)
             menu.addAction("Physician model setup…", self.open_physician_setup)
-            menu.addAction("Create local account…", self.create_local_account)
-            menu.addAction("Open Physician workspace…", lambda: self.switch_account("physician"))
-            menu.addSeparator()
         if INSTALLED_VERSION and "--smoke-test" not in sys.argv:
             self.updates = UpdateButton(self, menu, INSTALLED_VERSION)
-            header.insertWidget(header.indexOf(account_button), self.updates)
-        menu.addAction("Switch account…", lambda: self.switch_account("choose"))
-        menu.addAction("Sign out", lambda: self.switch_account("signin"))
+            header.insertWidget(header.indexOf(settings_button), self.updates)
 
     def open_physician_setup(self):
         self.tabs.setCurrentWidget(self.inference_scroll)
@@ -569,43 +552,19 @@ class Window(LauncherWindow):
         return setup
 
     def save_workstation_setup(self):
-        if self.account is None or self.account.role != "technical" or self.busy:
+        if not self.technical or self.busy:
             return
         settings = self.inference.workstation_defaults()
         settings["models"] = {key: value for key, value in settings["models"].items() if key in PHYSICIAN_MODELS}
         settings.update(charm=self.charm.text().strip(), charm_output=self.output.text().strip())
         try:
             self.validate_physician_setup(settings)
-            self.store.save_setup(self.account, settings)
+            self.store.save_setup(settings)
         except STORE_ERRORS as error:
             self.show_notice("error", "Setup could not be saved", str(error))
             return
         self.show_notice("success", "Physician model saved",
                          "New physician sessions use this setup with the T1 MRI opened in each study.")
-
-    def create_local_account(self):
-        if self.account is None or self.account.role != "technical" or self.busy:
-            return
-        if self.workspace_pages.currentIndex() != 0:
-            return
-        form = show_account_form(self.workspace_pages, self.store, actor=self.account)
-        form.created.connect(lambda account: self.show_notice(
-            "success", "Account created", f"The {ROLES[account.role]} account is ready to sign in."))
-
-    def switch_account(self, destination="choose"):
-        if self.busy:
-            self.show_notice("info", "Study operation in progress", "Finish or stop the current operation before signing out.")
-            return
-        title, message = ("Sign out?", "End this session and return to sign-in?") if destination == "signin" else (
-            "Switch account?", "End this session and sign in to another workspace?")
-        answer = QMessageBox.question(self, title, message,
-                                     QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                                     QMessageBox.StandardButton.No)
-        if answer == QMessageBox.StandardButton.Yes:
-            self.switching_account = True
-            self.next_workspace = destination
-            if not self.close():
-                self.switching_account = False
 
     def refresh_import_options(self):
         assumed = self.e1_assume_mm.isChecked()
@@ -656,7 +615,7 @@ class Window(LauncherWindow):
         self.labels_button.setEnabled(self.volume is not None and not busy)
         if self.volume is None:
             self.functional_map = None
-        self.functional_panel.setVisible(self.account is None or self.account.role == "technical")
+        self.functional_panel.setVisible(self.technical)
         self.functional_button.setEnabled(self.volume is not None and not busy)
         self.functional_controls.setVisible(self.functional_map is not None)
         self.functional_controls.setEnabled(not busy)
@@ -1149,7 +1108,7 @@ class Window(LauncherWindow):
             self.load_functional_overlay(path)
 
     def load_functional_overlay(self, path):
-        if self.volume is None or self.busy or (self.account is not None and self.account.role != "technical"):
+        if self.volume is None or self.busy or not self.technical:
             return
         volume = self.volume
 
@@ -1285,13 +1244,6 @@ class Window(LauncherWindow):
             event.ignore()
             return
         super().closeEvent(event)
-        if event.isAccepted() and self.switching_account and self.store is not None:
-            try:
-                remembered_session.forget(self.store)
-            except STORE_ERRORS:
-                event.ignore()
-                QMessageBox.warning(self, "Sign out failed", "Could not clear the remembered sign-in. Please try again.")
-                return
         if event.isAccepted() and hasattr(self, "updates") and not self.updates.before_close():
             event.ignore()
             return
@@ -1303,8 +1255,6 @@ class Window(LauncherWindow):
             self.mesh_view.shutdown()
             if self.physician is not None:
                 self.physician.progress_timer.stop()
-            if self.store is not None:
-                self.session_closed.emit(self.switching_account)
 
 
 def open_startup_selection(window, args):
@@ -1320,80 +1270,6 @@ def open_startup_selection(window, args):
         window.batch.monitor()
 
 
-class WorkspaceSession(QObject):
-    def __init__(self, app, store, startup_args=()):
-        super().__init__(app)
-        self.app, self.store = app, store
-        self.window = None
-        self.dialog = None
-        self.startup_args = list(startup_args)
-        self.app.setQuitOnLastWindowClosed(False)
-
-    def start(self):
-        technical_cli = any(option in self.startup_args for option in ("--model", "--ernie", "--batch", "--batch-output"))
-        try:
-            account = remembered_session.restore(self.store)
-        except STORE_ERRORS:
-            account = None
-        if account and (not technical_cli or account.role == "technical"):
-            self.open_workspace(account)
-            return
-        self.open_sign_in("technical" if technical_cli else None, animate=True)
-
-    def open_sign_in(self, role=None, *, animate=False):
-        self.dialog = SignIn(self.store, role=role, animate=animate)
-        self.dialog.finished.connect(self.finish_sign_in)
-        self.dialog.showMaximized()
-
-    def finish_sign_in(self, _):
-        account = self.dialog.account
-        remember = self.dialog.remember.isChecked()
-        full_screen = self.dialog.isFullScreen()
-        self.dialog.deleteLater()
-        self.dialog = None
-        if account is None:
-            self.app.quit()
-            return
-        try:
-            if remember:
-                remembered_session.remember(self.store, account)
-            else:
-                remembered_session.forget(self.store)
-        except STORE_ERRORS:
-            QMessageBox.warning(None, "Remember me unavailable",
-                                "Could not save your sign-in preference. Check the system credential store and local storage.")
-        self.open_workspace(account, full_screen)
-
-    def open_workspace(self, account, full_screen=False):
-        try:
-            authenticated = Window(self.store, account)
-        except STORE_ERRORS as error:
-            QMessageBox.critical(None, "Workspace unavailable", str(error))
-            self.open_sign_in()
-            return
-        self.window = authenticated
-        authenticated.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        authenticated.session_closed.connect(self.finish_workspace)
-        authenticated.show_fitted()
-        if full_screen:
-            authenticated.display.toggle_full()
-        startup_args, self.startup_args = self.startup_args, []
-        if account.role == "technical":
-            open_startup_selection(authenticated, startup_args)
-
-    def finish_workspace(self, switch):
-        destination = self.window.next_workspace
-
-        def return_from_session():
-            self.window = None
-            if not switch:
-                self.app.quit()
-                return
-            self.open_sign_in(destination if destination in ROLES else None)
-
-        QTimer.singleShot(0, return_from_session)
-
-
 def main():
     for option in ("--model", "--batch-output"):
         if option in sys.argv and sys.argv.index(option) + 1 >= len(sys.argv):
@@ -1406,14 +1282,21 @@ def main():
     apply_light_theme(app)
     if "--smoke-test" in sys.argv:
         with TemporaryDirectory(prefix="workbench-smoke-") as directory:
-            session = WorkspaceSession(app, WorkspaceStore(directory))
-            session.start()
-            QTimer.singleShot(2600, session.dialog.close)
+            window = Window(WorkspaceStore(directory))
+            window.show_fitted()
+            QTimer.singleShot(2600, window.close)
             code = app.exec()
         sys.exit(code)
-    store = WorkspaceStore(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation))
-    session = WorkspaceSession(app, store, sys.argv[1:])
-    session.start()
+    technical = any(flag in sys.argv for flag in ("--technical", "--model", "--ernie", "--batch", "--batch-output"))
+    try:
+        store = WorkspaceStore(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation))
+        window = Window(store, technical=technical)
+    except STORE_ERRORS as error:
+        QMessageBox.critical(None, "Workspace unavailable", str(error))
+        sys.exit(1)
+    window.show_fitted()
+    if technical:
+        open_startup_selection(window, sys.argv[1:])
     sys.exit(app.exec())
 
 

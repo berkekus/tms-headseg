@@ -8,9 +8,6 @@ def check(app, window_type):
     expected = os.environ.get("WORKBENCH_EXPECTED_VERSION")
     if expected and app.applicationVersion() != expected:
         raise RuntimeError("The update checker version differs from the installer")
-    if expected:
-        from remembered_session import native_vault
-        native_vault()  # Ensure the platform backend was bundled without accessing credentials.
     import nibabel as nib
     import numpy as np
     from brain_regions.regions import load_template

@@ -4,9 +4,9 @@ A local PySide6 desktop tool for inspecting NIfTI MRI, reopening SimNIBS head mo
 
 ## Standard installation
 
-[Workbench Standard](../../packaging/standard/README.md) includes the E5 fold 1 CPU runtime. Install the application, sign in as Physician, open a T1 MRI and select **Build 3D view · E5**. No model folder, Python environment or internet connection is needed for this operation. The following instructions are for source installations.
+[Workbench Standard](../../packaging/standard/README.md) includes the E5 fold 1 CPU runtime. Install the application, open a T1 MRI and select **Build 3D view · E5**. No model folder, Python environment or internet connection is needed for this operation. The following instructions are for source installations.
 
-Standard builds from 0.2.1 show [update notifications](../../packaging/standard/README.md#update-notifications) in both roles. In the public 0.2.1 release, signed installers download inside Workbench and the user chooses when to restart. Use the account menu for manual checks and the automatic check preference. Source and Trial sessions do not poll GitHub.
+Standard builds from 0.2.1 show [update notifications](../../packaging/standard/README.md#update-notifications). In the public 0.2.1 release, signed installers download inside Workbench and the user chooses when to restart. Use **Settings** for manual checks and the automatic check preference. Source and Trial sessions do not poll GitHub.
 
 ## Run
 
@@ -57,19 +57,15 @@ SimNIBS must be installed separately to create a model. MRI and existing-model i
 
 ## Physician and Technical Team workspaces
 
-1. The light **Welcome** animation leads to workspace selection and **Sign in**. Use **Create Physician account** to register as a physician, including on a new workstation. **Set up first Technical Team account** is available until a technical account exists. Both forms open in the sign-in window and return to sign-in for the new account's role. Existing Technical Team members can create additional accounts within the Workbench from the account menu.
-2. In **AI segmentation → Model setup**, choose the model version, trained model folder, inference Python, and physician results folder. Select **Save for Physician workspace**. The account menu's **Physician model setup** shortcut opens the same section. **Test T1 MRI** and **Test results folder** are for optional technical test runs. Until the first save, Workbench can use a valid existing `outputs/workbench/settings.json` model configuration. Physician runs always use the T1 MRI opened in the study. For optional detailed head reconstruction, set the CHARM launcher in **Reference tools** before saving. Choose output folders outside Git.
-3. Signing in as **Technical Team** opens the original **Start here** page. Select **Physician** at sign-in, or use **Open Physician workspace** from the Technical Team account menu and sign in with physician credentials. Select **Open T1 MRI**, inspect the slices, then choose **Build 3D view**. **Create detailed head model** is a separate CHARM path. A matching T2 can be added there if available.
+1. Start Workbench to open Physician directly. For model tests run `python tools/mri_prototype/prototype.py --technical` from the project root.
+2. In **AI segmentation → Model setup**, choose the model version, trained model folder, inference Python, and physician results folder. Select **Save for Physician workspace**. The **Settings** menu’s **Physician model setup** shortcut opens the same section. **Test T1 MRI** and **Test results folder** are for optional technical test runs. Until the first save, Workbench can use a valid existing `outputs/workbench/settings.json` model configuration. Physician runs always use the T1 MRI opened in the study. For optional detailed head reconstruction, set the CHARM launcher in **Reference tools** before saving. Choose output folders outside Git.
+3. In Physician, select **Open T1 MRI**, inspect the slices, then choose **Build 3D view**. **Create detailed head model** is a separate CHARM path. A matching T2 can be added there if available.
 4. Use **Tissues**, **Surface**, and **Brain regions** in the 3D inspector. **Reset camera** restores the default orientation and fits the visible geometry. The available controls depend on the result. Tissue detail and smoothing use segmentation labels. Atlas colors, region visibility, click-to-identify, and M1/DLPFC highlighting use compatible CHARM cortical surfaces and locally available atlas data. Eye surfaces are listed when present in the model.
 5. Select **Save view** to keep the camera, tissue settings, slices, overlays, active atlas, and confirmed reviews with their notes in one named view. **Back to studies** is at the lower right of an open study and prompts about unsaved view changes. **Open saved study** reopens the linked result and the active saved view. If the source moved, **Locate original MRI** verifies the file before opening it. Keep the original NIfTI and result files in place for subsequent review.
 
-### Remember me
+### Local studies
 
-Both roles can select **Remember me for 7 days** when signing in. This is off by default. Use it only in a private operating-system account. Anyone using that OS account can reopen the remembered workspace. The app returns to the workspace home after closing and reopening. It does not restore an unsaved study. Choose **Sign out** or **Switch account** to revoke the remembered sign-in. Expiry applies at the next launch and never interrupts a running study.
-
-The app stores a random token in macOS Keychain or Windows Credential Manager and a matching verifier in the local profile. The password is never saved by this option. A locked credential store, missing token, expired session or changed account credentials require a new sign-in. The seven-day period begins at password sign-in and does not extend when the app reopens.
-
-Accounts, workstation settings, and saved-study records are local to the operating-system user profile. The Workbench checks roles and study ownership inside the application. Files accessible to the operating-system user remain accessible outside the application. Study records link to existing files and generated results on this workstation.
+The current source opens without registration or sign-in. Everyone using the same OS profile can access its saved studies. Use separate OS profiles for separate study libraries. The new `studies.sqlite3` starts empty. Earlier `workbench.sqlite3` records, credentials and result files are left untouched. Earlier studies and settings are not automatically imported. Keep the original MRI and result files for reopening studies.
 
 Segmentation results start with **1-voxel surface detail** and **0.50 surface smoothing** in both workspaces, including results reopened without a saved view. Users can change them; saved views keep their explicit settings. Imported meshes retain their original geometry.
 

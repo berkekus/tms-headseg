@@ -1,4 +1,4 @@
-"""Local role and study reopening regressions, with synthetic MRI data."""
+"""Local workspace and study reopening regressions, with synthetic MRI data."""
 
 import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -18,9 +18,8 @@ from PySide6.QtTest import QTest
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QInputDialog, QMessageBox, QPushButton, QStyle, QStyleOptionButton
 
-from prototype import Window, WorkspaceSession
+from prototype import Window
 from visual_theme import apply_light_theme
-from workspace_login import AccountForm, SignIn
 from workspace_store import WorkspaceStore
 
 
@@ -34,9 +33,6 @@ class WorkspaceTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.store = WorkspaceStore(self.root / "workbench")
-        self.password = "test account password"
-        self.technical = self.store.create_account("operator", self.password, "technical")
-        self.physician = self.store.create_account("doctor", self.password, "physician", actor=self.technical)
 
     def wait_idle(self, window):
         deadline = time.monotonic() + 12
@@ -45,38 +41,13 @@ class WorkspaceTests(unittest.TestCase):
             time.sleep(.01)
         self.assertIsNone(window.task, window.feedback.text())
 
-    def close_login(self, login):
-        login.close()
-        login.deleteLater()
-        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-
-    def test_selected_role_needs_matching_credentials_and_cannot_change_setup(self):
-        login = SignIn(self.store, animate=False)
-        self.addCleanup(self.close_login, login)
-        login.choose_role("technical")
-        login.username.setText(self.physician.username)
-        login.password.setText(self.password)
-        login.submit.click()
-        self.assertIsNone(login.account)
-        login.submit.setEnabled(True)
-        login.choose_role("physician")
-        login.password.setText(self.password)
-        login.submit.click()
-        self.assertEqual(login.account, self.physician)
-        with self.assertRaises(PermissionError):
-            self.store.save_setup(login.account, {})
-        with self.assertRaises(PermissionError):
-            self.store.create_account("intruder", self.password, "technical", actor=login.account)
-        self.store.save_setup(self.technical, {"experiment": "E2"})
-        self.assertEqual(self.store.setup(self.physician), {"experiment": "E2"})
-
     def test_e3_is_technical_only_and_cannot_replace_physician_model(self):
-        self.store.save_setup(self.technical, {"experiment": "E2"})
+        self.store.save_setup({"experiment": "E2"})
         with self.assertRaisesRegex(ValueError, "Technical"):
-            self.store.save_setup(self.technical, {"experiment": "E3"})
-        self.assertEqual(self.store.setup(self.physician), {"experiment": "E2"})
-        technical = Window(self.store, self.technical)
-        physician = Window(self.store, self.physician)
+            self.store.save_setup({"experiment": "E3"})
+        self.assertEqual(self.store.setup(), {"experiment": "E2"})
+        technical = Window(self.store, technical=True)
+        physician = Window(self.store)
         self.addCleanup(technical.close)
         self.addCleanup(physician.close)
         self.assertGreaterEqual(technical.inference.experiment.findText("E3"), 0)
@@ -84,14 +55,14 @@ class WorkspaceTests(unittest.TestCase):
         technical.inference.experiment.setCurrentText("E3")
         self.assertFalse(technical.inference.save_workstation_button.isEnabled())
         technical.save_workstation_setup()
-        self.assertEqual(self.store.setup(self.physician), {"experiment": "E2"})
+        self.assertEqual(self.store.setup(), {"experiment": "E2"})
 
     def test_e4_is_technical_only_and_cannot_replace_physician_model(self):
-        self.store.save_setup(self.technical, {"experiment": "E2"})
+        self.store.save_setup({"experiment": "E2"})
         with self.assertRaisesRegex(ValueError, "Technical"):
-            self.store.save_setup(self.technical, {"experiment": "E4"})
-        self.assertEqual(self.store.setup(self.physician), {"experiment": "E2"})
-        technical = Window(self.store, self.technical)
+            self.store.save_setup({"experiment": "E4"})
+        self.assertEqual(self.store.setup(), {"experiment": "E2"})
+        technical = Window(self.store, technical=True)
         self.addCleanup(technical.close)
         technical.inference.experiment.setCurrentText("E4")
         self.assertFalse(technical.inference.save_workstation_button.isEnabled())
@@ -110,8 +81,8 @@ class WorkspaceTests(unittest.TestCase):
               patch("inference_panel.standard_root", return_value=root),
               patch("inference_runner.standard_root", return_value=root),
               patch("inference_panel.InferencePanel.read_local_defaults", return_value=None)):
-            for account in (self.technical, self.physician):
-                window = Window(self.store, account)
+            for technical in (True, False):
+                window = Window(self.store, technical=technical)
                 self.addCleanup(window.close)
                 panel = window.inference
                 self.assertEqual(panel.experiment.currentText(), "E5")
@@ -120,12 +91,12 @@ class WorkspaceTests(unittest.TestCase):
                 self.assertFalse(panel.setup_button.isChecked())
                 self.assertFalse(panel.mri.text())
                 self.assertEqual(panel.device.currentData(), "cpu")
-                if account == self.physician:
+                if not technical:
                     self.assertIn("E5", window.physician.build_button.text())
             job = InferenceJob(runtime(root), root / "model", self.root / "input.nii",
                                self.root, "test", experiment="E5")
             self.assertEqual(job.command()[:5], [str(runtime(root)), "-I", "-B", "-u", str(root / "worker.py")])
-            self.assertIsNone(self.store.setup(self.physician))
+            self.assertIsNone(self.store.setup())
 
     def test_standard_install_resolves_saved_paths_after_move(self):
         from bundled_e5 import runtime, with_standard_model
@@ -139,7 +110,7 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(with_standard_model(dict(saved, experiment="E1"), self.root)["python"], "/old")
 
     def test_e5_final_fold_is_shared_with_physician_without_test_mri(self):
-        technical = Window(self.store, self.technical)
+        technical = Window(self.store, technical=True)
         self.addCleanup(technical.close)
         panel = technical.inference
         panel.experiment.setCurrentText("E5")
@@ -155,10 +126,10 @@ class WorkspaceTests(unittest.TestCase):
             technical.validate_physician_setup(panel.workstation_defaults())
         (model / "fold_1/checkpoint_final.pth").touch()
         technical.save_workstation_setup()
-        saved = self.store.setup(self.physician)
+        saved = self.store.setup()
         self.assertEqual(saved["experiment"], "E5")
         self.assertFalse({"E3", "E4"}.intersection(saved["models"]))
-        doctor = Window(self.store, self.physician)
+        doctor = Window(self.store)
         self.addCleanup(doctor.close)
         self.assertEqual(doctor.inference.experiment.currentText(), "E5")
         self.assertEqual(doctor.inference.model.text(), str(model))
@@ -177,7 +148,7 @@ class WorkspaceTests(unittest.TestCase):
             nib.save(image, path)
         (self.root / "region_labels.json").write_text(json.dumps({"labels": E5_LABELS}))
         with patch("mesh_viewer.MeshView.ensure_renderer"):
-            window = Window(self.store, self.physician)
+            window = Window(self.store)
             self.addCleanup(window.close)
             flow = window.physician
             flow.source_loaded(flow.load_source(mri))
@@ -188,14 +159,14 @@ class WorkspaceTests(unittest.TestCase):
             self.assertEqual(flow.view_state()["atlas"], "DKT31")
             with patch.object(QInputDialog, "getText", return_value=("Cortex", True)):
                 flow.save_button.click()
-            reopened = Window(self.store, self.physician)
+            reopened = Window(self.store)
             self.addCleanup(reopened.close)
             reopened.physician.open_record(flow.study_id, mri)
             self.wait_idle(reopened)
             self.assertEqual(reopened.mesh_view.region_atlas.currentData(), "DKT31", reopened.feedback.text())
 
     def test_physician_save_excludes_technical_e3_path(self):
-        technical = Window(self.store, self.technical)
+        technical = Window(self.store, technical=True)
         self.addCleanup(technical.close)
         model = self.root / "e2-model"
         (model / "fold_0").mkdir(parents=True)
@@ -208,183 +179,17 @@ class WorkspaceTests(unittest.TestCase):
         panel.model_paths["E3"] = str(self.root / "e3-model")
         panel.workstation_output.setText(str(self.root))
         technical.save_workstation_setup()
-        saved = self.store.setup(self.physician)
+        saved = self.store.setup()
         self.assertEqual(saved["experiment"], "E2")
         self.assertNotIn("E3", saved["models"])
 
     def test_both_workspaces_start_with_one_voxel_and_half_smoothing(self):
-        for account in (self.technical, self.physician):
-            with self.subTest(role=account.role):
-                window = Window(self.store, account)
+        for technical in (True, False):
+            with self.subTest(technical=technical):
+                window = Window(self.store, technical=technical)
                 self.addCleanup(window.close)
                 self.assertEqual(window.mesh_view.detail.currentData(), 1)
                 self.assertEqual(window.mesh_view.smoothing.value(), 0.5)
-
-    def test_welcome_precedes_sign_in_and_routes_to_the_original_workspaces(self):
-        hints = self.app.styleHints()
-        self.addCleanup(hints.setColorScheme, hints.colorScheme())
-        self.addCleanup(self.app.setPalette, self.app.palette())
-        self.addCleanup(self.app.setQuitOnLastWindowClosed, self.app.quitOnLastWindowClosed())
-        hints.setColorScheme(Qt.ColorScheme.Dark)
-        reports_color_scheme = hints.colorScheme() != Qt.ColorScheme.Unknown
-        apply_light_theme(self.app)
-        if reports_color_scheme:
-            self.assertEqual(hints.colorScheme(), Qt.ColorScheme.Light)
-        self.assertEqual(self.app.palette().color(QPalette.ColorRole.Base).name(), "#ffffff")
-        session = WorkspaceSession(self.app, self.store)
-        session.start()
-        self.assertTrue(session.dialog.isMaximized())
-        self.assertFalse(session.dialog.isFullScreen())
-
-        def close_session():
-            if session.dialog is not None:
-                session.dialog.reject()
-            if session.window is not None:
-                session.window.session_closed.disconnect(session.finish_workspace)
-                session.window.close()
-            session.deleteLater()
-            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-
-        def sign_in(account):
-            dialog = session.dialog
-            self.assertEqual(dialog.role, account.role)
-            dialog.username.setText(account.username)
-            dialog.password.setText(self.password)
-            dialog.submit.click()
-            self.assertEqual(session.window.account, account)
-
-        self.addCleanup(close_session)
-        self.assertIsNone(session.window)
-        self.assertIs(session.dialog.stack.currentWidget(), session.dialog.welcome)
-        deadline = time.monotonic() + 5
-        while session.dialog.stack.currentWidget() is session.dialog.welcome and time.monotonic() < deadline:
-            self.app.processEvents()
-            time.sleep(.01)
-        self.assertIs(session.dialog.stack.currentWidget(), session.dialog.selection)
-        self.assertIsNone(session.window)
-        session.dialog.role_buttons["technical"].click()
-        image = session.dialog.grab().toImage()
-        background = image.pixelColor(8, image.height() // 2)
-        self.assertEqual((background.name(), background.alpha()), ("#f5f7fa", 255))
-        sign_in(self.technical)
-        self.assertTrue(session.window.welcome.isVisible())
-        self.assertTrue(session.window.welcome_example_button.isVisible())
-        session.window.welcome_generate_button.click()
-        self.assertEqual(session.window.tabs.currentIndex(), 3)
-        self.assertIs(session.window.tabs.widget(1), session.window.reference_shell)
-        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
-            session.window.switch_account("physician")
-        self.app.processEvents()
-        sign_in(self.physician)
-        self.assertTrue(session.window.physician.home.isVisible())
-        self.assertFalse(session.window.welcome_example_button.isVisible())
-        self.assertFalse(session.window.tabs.isTabVisible(3))
-
-        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
-            session.window.switch_account("signin")
-        self.app.processEvents()
-        self.assertIsNone(session.window)
-        self.assertIs(session.dialog.stack.currentWidget(), session.dialog.selection)
-
-    def test_account_tap_and_window_controls(self):
-        login = SignIn(self.store, animate=False)
-        self.addCleanup(self.close_login, login)
-        login.show()
-        QApplication.processEvents()
-        self.assertFalse(login.isMaximized())
-        self.assertTrue(login.windowFlags() & Qt.WindowType.WindowMaximizeButtonHint)
-        login.display.full.click()
-        self.assertTrue(login.isFullScreen())
-        QTest.keyClick(login, Qt.Key.Key_Escape)
-        self.assertFalse(login.isFullScreen())
-        login.display.theme.click()
-        self.addCleanup(login.display.theme.click)
-        QTest.mouseClick(login.signup_buttons["physician"], Qt.MouseButton.LeftButton)
-        QApplication.processEvents()
-        form = login.stack.currentWidget().findChild(AccountForm)
-        form.password.setText("mismatch")
-        QTest.mousePress(form.create_button, Qt.MouseButton.LeftButton, pos=QPoint(1, 10))
-        QTest.mouseRelease(form.create_button, Qt.MouseButton.LeftButton, pos=QPoint(-2, 11))
-        self.assertEqual(form.error.property("notice"), "error")
-        self.assertTrue(form.error.isVisible())
-
-    def test_signup_returns_to_sign_in_with_the_correct_role(self):
-        store = WorkspaceStore(self.root / "empty")
-        password = "demo1234"
-        with self.assertRaises(ValueError):
-            store.create_account("too-short", "short", "physician")
-        for index, role in enumerate(("physician", "technical", "physician")):
-            with self.subTest(role=role, index=index):
-                login = SignIn(store, animate=False)
-                self.addCleanup(self.close_login, login)
-                login.show()
-                name = f"new-{role}-{index}"
-                signup = login.signup_buttons[role]
-                if index:
-                    login.role_buttons[role].click()
-                    signup = login.form_signup
-                self.assertIn("Physician account" if role == "physician" else "first Technical Team account", signup.text())
-
-                previous = login.stack.currentWidget()
-                signup.click()
-                form = login.stack.currentWidget().findChild(AccountForm)
-                self.assertIsNotNone(form)
-                self.assertIs(form.window(), login)
-                if index == 0:
-                    form.password.setText(password)
-                    form.cancel_button.click()
-                    self.assertIs(login.stack.currentWidget(), previous)
-                    self.assertFalse(form.password.text())
-                    signup.click()
-                    form = login.stack.currentWidget().findChild(AccountForm)
-                form.username.setText(name)
-                form.password.setText(password)
-                form.repeated.setText(password)
-                form.create_button.click()
-                self.assertIsNone(login.account)
-                self.assertIs(login.stack.currentWidget(), login.form)
-                self.assertEqual(login.role, role)
-                self.assertEqual(login.username.text(), name)
-                self.assertFalse(login.password.text())
-                self.assertEqual(login.error.property("notice"), "success")
-                login.password.setText("wrong-password")
-                login.submit.click()
-                self.assertEqual(login.error.property("notice"), "error")
-                self.assertFalse(login.submit.isEnabled())
-                login.retry_timer.stop()
-                login.retry_timer.timeout.emit()
-                login.password.setText(password)
-                login.submit.click()
-                self.assertEqual(login.account.role, role)
-                self.assertEqual(store.has_technical_account(), index > 0)
-
-        login = SignIn(store, role="technical", animate=False)
-        self.addCleanup(self.close_login, login)
-        self.assertEqual(login.form_signup.text(), "Need a Technical Team account?")
-        login.form_signup.click()
-        self.assertIn("Ask a Technical Team member", login.error.text())
-        self.assertIs(login.stack.currentWidget(), login.form)
-        with self.assertRaises(PermissionError):
-            store.create_account("unapproved-tech", self.password, "technical")
-
-    def test_technical_account_creation_stays_in_workbench_and_returns_to_same_tab(self):
-        window = Window(self.store, self.technical)
-        self.addCleanup(window.close)
-        window.tabs.setCurrentIndex(3)
-        previous = window.workspace_pages.currentWidget()
-        window.create_local_account()
-        page = window.workspace_pages.currentWidget()
-        form = page.findChild(AccountForm)
-        self.assertIsNotNone(form)
-        self.assertIs(form.window(), window)
-        form.roles.setCurrentIndex(form.roles.findData("technical"))
-        form.username.setText("second-operator")
-        form.password.setText(self.password)
-        form.repeated.setText(self.password)
-        form.create_button.click()
-        self.assertIs(window.workspace_pages.currentWidget(), previous)
-        self.assertEqual(window.tabs.currentIndex(), 3)
-        self.assertIsNotNone(self.store.authenticate("second-operator", self.password, "technical"))
 
     def test_one_mri_prediction_save_and_resume(self):
         labels = np.zeros((16, 16, 16), dtype=np.uint8)
@@ -396,7 +201,7 @@ class WorkspaceTests(unittest.TestCase):
             image.header.set_xyzt_units("mm")
             nib.save(image, path)
 
-        technical = Window(self.store, self.technical)
+        technical = Window(self.store, technical=True)
         self.addCleanup(technical.close)
         model = self.root / "model"
         (model / "fold_0").mkdir(parents=True)
@@ -417,23 +222,23 @@ class WorkspaceTests(unittest.TestCase):
         legacy = {"experiment": "E1", "models": {"E1": str(model)}, "python": sys.executable,
                   "output": str(results_dir), "mri": str(paths[1])}
         with patch.object(type(panel), "read_local_defaults", return_value=legacy):
-            fallback = Window(self.store, self.physician)
+            fallback = Window(self.store)
             self.addCleanup(fallback.close)
-        self.assertIsNone(self.store.setup(self.physician))
+        self.assertIsNone(self.store.setup())
         self.assertEqual(fallback.inference.model.text(), str(model))
         self.assertFalse(fallback.inference.mri.text())
         self.assertNotIn("mri", fallback.physician.setup)
         panel.save_workstation_button.click()
-        settings = self.store.setup(self.physician)
+        settings = self.store.setup()
         self.assertIsNotNone(settings, technical.feedback.text())
         self.assertNotIn("mri", settings)
         self.assertEqual(settings["output"], str(results_dir))
         panel.mri.setText(str(paths[1]))
         panel.save_workstation_button.click()
-        self.assertEqual(self.store.setup(self.physician), settings)
+        self.assertEqual(self.store.setup(), settings)
 
         with patch("mesh_viewer.MeshView.ensure_renderer"):
-            window = Window(self.store, self.physician)
+            window = Window(self.store)
             self.addCleanup(window.close)
             flow = window.physician
             self.assertEqual([window.tabs.isTabVisible(i) for i in range(4)], [True, False, True, False])
@@ -456,7 +261,7 @@ class WorkspaceTests(unittest.TestCase):
 
             self.assertEqual(window.head_model.surface_step, 1)
             self.assertEqual(window.head_model.surface_smoothing, 0.5)
-            unsaved = Window(self.store, self.physician)
+            unsaved = Window(self.store)
             self.addCleanup(unsaved.close)
             unsaved.physician.open_record(flow.study_id, paths[0])
             self.wait_idle(unsaved)
@@ -502,14 +307,9 @@ class WorkspaceTests(unittest.TestCase):
                 self.assertGreaterEqual(available, required, label)
                 self.assertTrue(in_dialog, label)
             self.assertIsNone(window.volume)
-            self.assertEqual(self.store.studies(self.technical), [])
-            with self.assertRaises(PermissionError):
-                self.store.study(self.technical, study)
-            with self.assertRaises(PermissionError):
-                self.store.views(self.technical, result)
 
             reopened_store = WorkspaceStore(self.store.directory)
-            reopened = Window(reopened_store, self.physician)
+            reopened = Window(reopened_store)
             self.addCleanup(reopened.close)
             reopened.physician.open_record(study, paths[1])
             self.wait_idle(reopened)

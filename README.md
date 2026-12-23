@@ -28,7 +28,7 @@ Open a checkout containing [the shared skills](.agents/skills/) in Codex. The ni
 | Improve transitions and progress feedback | [`$ui-animation`](.agents/skills/ui-animation/SKILL.md) |
 | Review a workflow and prioritize usability findings | [`$ui-ux-audit`](.agents/skills/ui-ux-audit/SKILL.md) |
 
-Catalog search runs locally with Python 3.11+. Synthetic sign-in captures use the [Workbench environment](tools/mri_prototype/README.md#run). Desktop capture depends on OS permissions and tools. Use synthetic examples and keep images, credentials and local settings out of Git. [D-005](knowledge/decisions/005-workbench-ui-skills.md) records upstream versions and licenses.
+Catalog search runs locally with Python 3.11+. Synthetic workspace captures use the [Workbench environment](tools/mri_prototype/README.md#run). Desktop capture depends on OS permissions and tools. Use synthetic examples and keep images, credentials and local settings out of Git. [D-005](knowledge/decisions/005-workbench-ui-skills.md) records upstream versions and licenses.
 
 For Workbench tests that simulate model setup or CHARM, use a writable temporary directory outside any Git checkout. If your home directory contains a `.git` folder, point the test process's `TMPDIR`, `TEMP` and `TMP` to such a directory. Keep the application output checks enabled.
 

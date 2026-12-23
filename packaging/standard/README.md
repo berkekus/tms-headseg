@@ -2,15 +2,15 @@
 
 Use a single native installer per computer. On Apple Silicon open the DMG and drag MRI Workbench Standard to Applications. On Windows x64 run the Setup EXE. The app contains the verified E5 fold 1 final checkpoint, plans, dataset and a private CPU Python runtime. No additional downloads are needed to run E5. Keep the entire app together.
 
-Sign in with a local Physician account, open a T1 NIfTI in millimetres and choose **Build 3D view · E5**. Results go to user storage. The first local account and role setup still apply. Technical Team can choose an external E1 or E2 explicitly. Standard resolves E5 relative to the installed app on each start, including after moving it. CHARM and E1 through E4 are separate. The older Trial viewer does not include E5.
+Open a T1 NIfTI in millimetres and choose **Build 3D view · E5**. Results go to user storage. Technical Team can choose an external E1 or E2 explicitly. Standard resolves E5 relative to the installed app on each start, including after moving it. CHARM and E1 through E4 are separate. The older Trial viewer does not include E5.
 
 This research build has no clinical validation. The Mac build uses an ad hoc signature and has no notarization. The Windows installer is unsigned. Review distribution permissions, signing, target hardware and site acceptance before deployment.
 
 ## Update notifications
 
-Standard builds from 0.2.1 check the public GitHub Latest release three seconds after opening a workspace and every six hours while it stays open. Both roles can disable **Automatically check for updates** or choose **Check for updates…** in the account menu. The preference belongs to the local OS user. The request contains no account, scan or file data. GitHub receives a normal HTTPS request including the network address. Offline checks fail quietly. MRI processing stays local.
+Standard builds from 0.2.1 check the public GitHub Latest release three seconds after opening a workspace and every six hours while it stays open. You can disable **Automatically check for updates** or choose **Check for updates…** in **Settings**. The preference belongs to the local OS user. The request contains no account, scan or file data. GitHub receives a normal HTTPS request including the network address. Offline checks fail quietly. MRI processing stays local.
 
-Choose **Update available → Download vX.Y.Z in Workbench**. Keep working while the installer downloads, or select **Cancel download**. Once verified, choose **Restart to update → Install and restart**. Finish active jobs first. The usual unsaved-study prompt still applies. Closing or signing out without selecting installation discards the download. A failed download can be retried. Release notes open in the browser.
+Choose **Update available → Download vX.Y.Z in Workbench**. Keep working while the installer downloads, or select **Cancel download**. Once verified, choose **Restart to update → Install and restart**. Finish active jobs first. The usual unsaved-study prompt still applies. Closing without selecting installation discards the download. A failed download can be retried. Release notes open in the browser.
 
 Users of 0.2.0 and internal test builds need to install the published 0.2.1 package manually once. On macOS, drag the app from the DMG into a writable Applications folder. The installer helper waits for exit, verifies the downloaded image again and checks the candidate bundle ID, version and code signature before swapping. It attempts to restore the previous bundle if the move or launch request fails. On Windows the per-user installer waits for Workbench to close and relaunches it in the same location. It does not reboot the PC. The user database and results live outside the installed app.
 

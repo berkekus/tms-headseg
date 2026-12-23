@@ -2,9 +2,11 @@
 
 ## 2026-12-23
 
+- Removed local authentication and started a separate [study library](../tools/mri_prototype/README.md#local-studies) per OS profile.
+
 - Prepared the [Standard 0.2.1 release](experiments/workbench-atlas-ui.md#standard-release-numbering) with all changes through 20f2c0e.
 
-- Added [optional remembered sign-in](../tools/mri_prototype/README.md#remember-me) for both roles and recorded [session checks](experiments/workbench-atlas-ui.md#remembered-sign-in).
+- Added [optional remembered sign-in](experiments/workbench-atlas-ui.md#remembered-sign-in) for both roles and recorded [session checks](experiments/workbench-atlas-ui.md#remembered-sign-in).
 
 - Added [signed in-app updates](../packaging/standard/README.md#prepare-a-signed-update) and recorded [platform checks](experiments/workbench-atlas-ui.md#in-app-installer-checks).
 
