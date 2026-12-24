@@ -170,3 +170,11 @@ The original Actions artifacts have 14-day retention. The installer checks did n
 ## Standard 0.3.0 publication
 
 [Standard 0.3.0](https://github.com/berkekus/tms-headseg/releases/tag/workbench-standard-v0.3.0) was published as Latest from 3740184 on 2026-12-24. The two installers and their checksum files matched the reviewed build. The 0.2.1 updater accepted both signatures and asset digests from the public Latest response. Its offscreen Qt check offered the in-app download on macOS. No installed user copy was replaced during this check.
+
+## Standard 0.3.1 download hotfix
+
+The 0.3.0 publication check verified the offer and signatures but missed the transfer. A live check with 0.2.1 reproduced a failure on GitHub's HTTP 302 response. PySide6 requires emitting the redirect approval signal. The regression test now uses a real Qt reply. The fix retains the HTTPS host allowlist and installer verification.
+
+[Build 51646043920](https://github.com/berkekus/tms-headseg/actions/runs/51646043920) passed the Apple Silicon and Windows x64 installer checks at 66aaed9. The local 161-test Workbench suite passed. [Standard 0.3.1](https://github.com/berkekus/tms-headseg/releases/tag/workbench-standard-v0.3.1) was published as Latest with both update signatures and checksums. Install 0.3.1 manually from 0.2.1 or 0.3.0 because the affected updater runs in the installed version.
+
+On macOS, the 0.3.1 Qt downloader read the public Latest response using 0.3.0 as the comparison version. It followed both live redirects, completed the DMG (736,529,408 bytes) and EXE (764,057,891 bytes) transfers, and verified both against their signed digests. This check did not install either package or run the downloader on Windows.
