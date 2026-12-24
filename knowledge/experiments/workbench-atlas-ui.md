@@ -165,4 +165,8 @@ The 40 inference and report tests and 161 Workbench tests passed. This single sc
 
 [Build 51532719418](https://github.com/berkekus/tms-headseg/actions/runs/51532719418) at 3740184 produced the Apple Silicon DMG and Windows x64 EXE with SHA-256 files. Both jobs passed update tests, E5 model loading and viewer startup checks. The macOS job verified the DMG and checked the app on the mounted image. The Windows job installed the EXE, verified restart from the installed location and repeated startup checks. The separate local source run after the memory change completed in 111 s.
 
-These are test artifacts with 14-day retention. No public release or signed in-app update was published. The installer checks did not run a full MRI prediction on Windows. The new study database starts empty on upgrade. Previous files remain in place and are not imported automatically.
+The original Actions artifacts have 14-day retention. The installer checks did not run a full MRI prediction on Windows. The new study database starts empty on upgrade. Previous files remain in place and are not imported automatically.
+
+## Standard 0.3.0 publication
+
+[Standard 0.3.0](https://github.com/berkekus/tms-headseg/releases/tag/workbench-standard-v0.3.0) was published as Latest from 3740184 on 2026-12-24. The two installers and their checksum files matched the reviewed build. The 0.2.1 updater accepted both signatures and asset digests from the public Latest response. Its offscreen Qt check offered the in-app download on macOS. No installed user copy was replaced during this check.
