@@ -2,6 +2,7 @@
 
 ## 2026-12-24
 
+- Published [Standard 0.3.2](experiments/workbench-atlas-ui.md#standard-032-publication) and verified both installer downloads with the 0.3.1 updater.
 - Added [speech, motor and sensory examples](experiments/workbench-atlas-ui.md#five-examples-in-one-list) to the local guide and verified parcel selection on all three maps.
 - Tested the local [E5 study guide and colors](experiments/workbench-atlas-ui.md#e5-study-guide-and-colors) with DKT31, shared region colors and bilingual gray-area explanations.
 - Published [Standard 0.3.1](experiments/workbench-atlas-ui.md#standard-031-download-hotfix) to fix stalled GitHub redirects. Earlier builds require a manual upgrade.

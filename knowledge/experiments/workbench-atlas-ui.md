@@ -188,3 +188,9 @@ Region icons and surface colors use one palette. The English and Turkish legend 
 ### Five examples in one list
 
 Speech production highlights left pars opercularis ([Lu et al., abstract](https://pubmed.ncbi.nlm.nih.gov/33792674/)). Motor function highlights left precentral gyrus ([Yousry et al., abstract](https://pubmed.ncbi.nlm.nih.gov/9055804/)). Sensory function highlights left postcentral gyrus ([finger stimulation fMRI, abstract](https://pubmed.ncbi.nlm.nih.gov/10841363/)). The left side is an illustrative UI choice. The studies do not validate individual functional localization from these whole parcels. A local check selected all five expected regions on E5 DKT31 and both MNI152 atlases.
+
+## Standard 0.3.2 publication
+
+[Build 51657291776](https://github.com/berkekus/tms-headseg/actions/runs/51657291776) passed both installer jobs at 17a0acf. Local tests passed for Workbench (165) and brain regions (29). [Standard 0.3.2](https://github.com/berkekus/tms-headseg/releases/tag/workbench-standard-v0.3.2) was published as Latest on 2026-12-24 with Apple Silicon and Windows x64 installers, checksums and update signatures.
+
+The unchanged 0.3.1 updater on macOS accepted both public update offers, downloaded the DMG (736,538,112 bytes) and EXE (764,061,823 bytes), and verified both signed digests. No installed copy was replaced. The Windows downloader was not run natively in this live check.
