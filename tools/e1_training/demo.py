@@ -349,8 +349,51 @@ def initialize_e4(predictor, model_folder):
     initialize_planned(predictor, model_folder, "E4")
 
 
+def _e5_conv3d(layer, x, *, workspace_bytes=512 * 1024**2):
+    """Bound Slow3d's unfolded input buffer without changing nnU-Net tile geometry."""
+    import torch
+    from torch.nn import functional as F
+
+    if x.device.type != "cpu" or x.ndim != 5 or torch.is_grad_enabled():
+        return torch.nn.Conv3d.forward(layer, x)
+    batch, channels, depth, height, width = x.shape
+    # E5 stride-one 3x3x3 convolutions preserve shape. Each output plane
+    # expands to 27 values per input channel and pixel in the CPU fallback.
+    plane_bytes = batch * channels * height * width * 27 * x.element_size()
+    step = max(1, workspace_bytes // max(1, plane_bytes))
+    if depth <= step:
+        return torch.nn.Conv3d.forward(layer, x)
+
+    result = x.new_empty(batch, layer.out_channels, depth, height, width)
+    for start in range(0, depth, step):
+        end = min(depth, start + step)
+        # Include the real neighbours across internal boundaries. Only pad
+        # at the two outer faces. Instance normalization still sees the full tile.
+        slab = x[:, :, max(0, start - 1):end + 1]
+        if start == 0 or end == depth:
+            slab = F.pad(slab, (0, 0, 0, 0, int(start == 0), int(end == depth)))
+        result[:, :, start:end] = F.conv3d(slab, layer.weight, layer.bias, padding=(0, 1, 1))
+    return result
+
+
+def _limit_e5_cpu_workspace(network):
+    """Use bounded convolutions only on inference CPUs without oneDNN."""
+    from types import MethodType
+    import torch
+
+    if torch.backends.mkldnn.is_available():
+        return
+    for layer in network.modules():
+        if (type(layer) is torch.nn.Conv3d and layer.kernel_size == (3, 3, 3)
+                and layer.stride == layer.padding == layer.dilation == (1, 1, 1)
+                and layer.groups == 1 and layer.padding_mode == "zeros"):
+            layer.forward = MethodType(_e5_conv3d, layer)
+
+
 def initialize_e5(predictor, model_folder):
     initialize_planned(predictor, model_folder, "E5")
+    if predictor.device.type == "cpu":
+        _limit_e5_cpu_workspace(predictor.network)
 
 
 def split_region_output(model_output, folder, labels, experiment):

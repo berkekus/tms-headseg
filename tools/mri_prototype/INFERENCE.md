@@ -11,6 +11,8 @@ The **AI segmentation** tab creates a new prediction using the selected model ve
 3. Select **Save for Physician workspace** to set the workstation model. Saved settings take priority over local defaults. E1 and E2 remain available. E3 and E4 stay technical only.
 4. In a new **Physician** session, open a T1 MRI and select **Build 3D model**. Each study uses its own MRI. In either workspace select **3D view → Anatomy review → Brain regions → DKT31**. Keep `prediction_regions.nii.gz` and `region_labels.json` beside `prediction.nii.gz` when moving a result.
 
+On CPU builds without oneDNN, E5 computes large 3×3×3 convolutions in depth slices. Each slice includes its adjacent planes for context. The 512 MiB target applies to the temporary unfolded convolution input. The model, image, prediction buffers and export steps use additional memory. The full nnU-Net tile and normalization are unchanged. CUDA and oneDNN builds keep their usual convolution implementation.
+
 E5 predicts five tissues and 31 cortical classes. The tissue image merges labels 6–36 into gray matter. Label 37 is ignored during training and excluded from predictions. The viewer estimates sides from symmetry and reuses DK40 colors by matching region names. Manual demo JSON identifies DKT31 and E5_prediction. These previews are for research only. Clinical accuracy and target selection have not been validated.
 
 ## E2 model selection

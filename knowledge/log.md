@@ -2,6 +2,8 @@
 
 ## 2026-12-24
 
+- Reduced E5 convolution memory on CPUs without oneDNN. The [local comparison](experiments/workbench-atlas-ui.md#e5-cpu-memory-check) found identical label volumes on one scan.
+
 - Added [segmentation progress](experiments/workbench-atlas-ui.md#segmentation-progress) to the study viewer, including sequential E5 output.
 
 - Moved single-study CHARM execution to the development tool. The study viewer offers one [model creation action](experiments/workbench-atlas-ui.md#study-viewer-model-creation).

@@ -150,3 +150,13 @@ The 160 Workbench tests passed on macOS, including the technical launcher test w
 ## Segmentation progress
 
 The study viewer displays elapsed time, completed tiles and a percentage during prediction. Preparation and saving have no measured fraction. Sequential E5 logs use a device line before the prediction bar. Replaying a local log through the offscreen viewer showed 37% for 10 of 27 tiles. The 161 Workbench tests passed, including language switching and cancellation. The recorded prediction itself stopped after 12 tiles. macOS reported a low-swap termination on this machine.
+
+## E5 CPU memory check
+
+On this Apple Silicon Mac, torch 2.6.0 selected Slow3d without oneDNN. For the full-resolution decoder convolution, a dense float32 patch buffer would take about 14.8 GiB (64 × 27 × 160 × 128 × 112 × 4 bytes). [E5 inference](../../tools/e1_training/demo.py) now slices large stride-one convolutions along depth, including adjacent planes. The target for that buffer is 512 MiB per call. The network normalizes each complete tile. No weights, tile coordinates or preprocessing settings changed.
+
+A controlled single-layer check used separate Python processes with four threads, seed 37, float32 input (1, 64, 32, 128, 112), and 32 output channels with kernel 3 and padding 1. Peak resident memory fell from 3.30 to 1.18 GiB. SHA-256 of the two output tensors matched.
+
+A full local rerun used the same T1 as the successful earlier run, fold 1, CPU, four threads and no mirroring. The 27-tile run completed in 124.5 s including startup and reporting. Reported prediction time was 106.7 s versus 249.2 s previously. The new worker peaked at 5.94 GiB (macOS child ru_maxrss). The earlier Activity Monitor reading of 17.94 GB is a snapshot using a different metric. There is no comparable full-run baseline peak. Tissue labels, regional labels and model-space predictions had identical affines and zero differing voxels. Temporary rerun outputs were removed.
+
+The 40 inference and report tests and 161 Workbench tests passed. This single scan does not establish performance on other scans, Windows, or a 16 GB computer. The installer has not been rebuilt for this change.
