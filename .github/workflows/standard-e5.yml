@@ -1,14 +1,18 @@
-name: Build Workbench Standard for Windows from the Mac release
+name: Build Workbench Standard installers
 on:
   workflow_dispatch:
   push:
-    branches: ["codex/e5-standard-installer", "codex/workbench-in-app-updates"]
-    tags: ["workbench-standard-v0.2.0"]
+    branches: ["build/standard-*"]
+    tags: ["workbench-standard-v*"]
 permissions:
   contents: read
 jobs:
   installer:
-    runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 75
     env:
       PYTHONUTF8: "1"
@@ -22,7 +26,11 @@ jobs:
       - name: Prepare build dependencies
         run: |
           python -m pip install uv==0.11.8 pyinstaller==6.22.3 -r tools/mri_prototype/requirements.txt
+      - name: Prepare DMG tools
+        if: runner.os == 'macOS'
+        run: python -m pip install dmgbuild==2.0.0
       - name: Prepare Inno Setup
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
@@ -52,6 +60,7 @@ jobs:
         with:
           name: Workbench-E5-${{ runner.os }}-${{ github.run_id }}
           path: |
+            outputs/standard/*.dmg
             outputs/standard/*.exe
             outputs/standard/*.sha256
           if-no-files-found: error

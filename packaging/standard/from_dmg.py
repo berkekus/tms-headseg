@@ -17,6 +17,13 @@ def extract(image, destination):
         if file_digest(stream, "sha256").hexdigest() != DIGEST:
             raise ValueError("Unexpected Standard DMG digest")
     with tempfile.TemporaryDirectory() as temp:
+        if sys.platform == "darwin":
+            subprocess.run(["hdiutil", "attach", "-readonly", "-nobrowse", "-mountpoint", temp, image], check=True)
+            try:
+                model_archive(Path(temp) / MODEL.split("/", 1)[1], destination)
+            finally:
+                subprocess.run(["hdiutil", "detach", temp], check=True)
+            return
         subprocess.run(["7z", "x", str(image), f"-o{temp}", *[f"{MODEL}/{name}" for name in FILES]], check=True)
         model_archive(Path(temp) / MODEL, destination)
 
