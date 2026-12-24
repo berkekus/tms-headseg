@@ -18,7 +18,7 @@ import nibabel as nib
 import numpy as np
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from prototype import Window
+from technical import TechnicalWindow as Window
 
 try:
     inference = importlib.import_module("inference_runner")
@@ -94,6 +94,31 @@ print('new prediction complete',flush=True)
             self.app.processEvents();time.sleep(.01)
         self.assertFalse(window.busy, window.feedback.text())
 
+    def test_study_build_uses_current_mri_without_model_panel(self):
+        from prototype import Window as StudyWindow
+        from workspace_store import WorkspaceStore
+
+        store = WorkspaceStore(self.root / "profile")
+        store.save_setup({"experiment": "E1", "models": {"E1": str(self.model)},
+                          "python": sys.executable, "output": str(self.root)})
+        window = StudyWindow(store)
+        self.addCleanup(window.close)
+        self.assertFalse(hasattr(window, "batch"))
+        self.assertFalse(hasattr(window, "inference_scroll"))
+        script = self.standin()
+        def command(job):
+            return [sys.executable, "-u", str(script), "--out", str(job.run_dir), "--mri", str(job.mri)]
+        with (patch.object(inference.InferenceJob, "command", command),
+              patch.object(window.mesh_view, "ensure_renderer"),
+              patch("physician_workspace.QFileDialog.getOpenFileName", return_value=(str(self.mri), ""))):
+            window.physician.open_mri()
+            self.wait_window(window)
+            window.physician.build()
+            self.assertTrue(window.inference.busy, window.feedback.text())
+            self.wait_window(window)
+            self.assertIsNotNone(window.physician.result_id, window.feedback.text())
+            self.assertIs(window.tabs.currentWidget(), window.mesh_view)
+
     def test_command_is_existing_predict_cli_with_literal_paths(self):
         job = self.job(); command = job.command()
         self.assertEqual(command[0], str(Path(sys.executable)))
@@ -141,11 +166,12 @@ print('new prediction complete',flush=True)
         self.assertEqual(command[command.index("--experiment") + 1], "E4")
         job.validate()
         from inference_panel import InferencePanel
-        technical, physician = InferencePanel(), InferencePanel(technical=False)
+        from study_inference import StudyInference
+        technical = InferencePanel()
+        physician = StudyInference(None, {"experiment": "E4", "models": {"E4": "model"}, "python": sys.executable})
         self.addCleanup(technical.close)
-        self.addCleanup(physician.close)
         self.assertGreaterEqual(technical.experiment.findText("E4"), 0)
-        self.assertEqual(physician.experiment.findText("E4"), -1)
+        self.assertFalse(physician.ready)
         technical.experiment.setCurrentText("E4")
         self.assertIn("Technical Team only", technical.status.text())
         self.save(self.mri, units="unknown")

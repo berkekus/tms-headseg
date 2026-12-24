@@ -9,7 +9,7 @@ import time
 from PySide6.QtCore import QEventLoop
 from PySide6.QtWidgets import QApplication
 
-from prototype import Window
+from technical import TechnicalWindow as Window
 
 
 def sha256(path):

@@ -15,7 +15,7 @@ from vtkmodules.vtkRenderingCore import vtkRenderer, vtkRenderWindow, vtkWindowT
 import vtkmodules.vtkRenderingOpenGL2  # register OpenGL renderer
 
 from mesh_viewer import plane_actor, plane_geometry
-from prototype import Window
+from technical import TechnicalWindow as Window
 
 
 def pump(app):

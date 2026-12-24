@@ -1,7 +1,7 @@
 """Isolated inference entry point. Runs under the installed Python, outside Qt."""
 import os
 from pathlib import Path
-import runpy
+import argparse
 import sys
 
 
@@ -25,7 +25,19 @@ def main():
         demo.initialize_e5(predictor, root / "model")
         print("E5 fold 1 ready")
         return
-    runpy.run_path(str(root / "tools/e1_training/demo.py"), run_name="__main__")
+    parser = argparse.ArgumentParser(description="Run the installed E5 model on one MRI.", allow_abbrev=False)
+    parser.add_argument("command", choices=["predict"])
+    parser.add_argument("--model", type=Path, required=True)
+    parser.add_argument("--mri", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--device", choices=["cpu"], required=True)
+    parser.add_argument("--experiment", choices=["E5"], required=True)
+    parser.add_argument("--disable-tta", action="store_true")
+    args = parser.parse_args()
+    if args.model.resolve() != (root / "model").resolve():
+        parser.error("Standard uses the installed E5 model.")
+    import demo
+    demo.predict(root / "model", args.mri, args.out, device="cpu", tta=not args.disable_tta, experiment="E5")
 
 
 if __name__ == "__main__":

@@ -34,8 +34,18 @@ def check(app, window_type):
             nib.save(image, path)
         if load_functional_map(overlay, load_volume(t1)).peak != 256:
             raise RuntimeError("Functional overlay check failed")
-    window = window_type()
-    window.show()
-    app.processEvents()
-    window.hide()
+    from importlib.util import find_spec
+    from workspace_store import WorkspaceStore
+    for name in ("technical", "batch_panel", "batch_runner", "inference_panel"):
+        if find_spec(name) is not None:
+            raise RuntimeError(f"Development module included in installer: {name}")
+    with TemporaryDirectory() as folder:
+        window = window_type(WorkspaceStore(folder))
+        window.show()
+        app.processEvents()
+        if window.physician is None or window.tabs.count() != 2 or hasattr(window, "batch"):
+            raise RuntimeError("Expected only the study viewer")
+        if expected and window.inference.experiment != "E5":
+            raise RuntimeError("Standard must use bundled E5")
+        window.close()
     print("Bundle checks passed", flush=True)

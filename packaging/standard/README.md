@@ -2,7 +2,7 @@
 
 Use a single native installer per computer. On Apple Silicon open the DMG and drag MRI Workbench Standard to Applications. On Windows x64 run the Setup EXE. The app contains the verified E5 fold 1 final checkpoint, plans, dataset and a private CPU Python runtime. No additional downloads are needed to run E5. Keep the entire app together.
 
-Open a T1 NIfTI in millimetres and choose **Build 3D view · E5**. Results go to user storage. Technical Team can choose an external E1 or E2 explicitly. Standard resolves E5 relative to the installed app on each start, including after moving it. CHARM and E1 through E4 are separate. The older Trial viewer does not include E5.
+Open a T1 NIfTI in millimetres and choose **Build 3D view · E5**. Results go to user storage. The installer opens the study viewer directly. The [model test tool](../../tools/mri_prototype/README.md#physician-and-technical-team-workspaces) is available only from source. Standard resolves E5 relative to the installed app on each start, including after moving it. CHARM and E1 through E4 are separate. The older Trial viewer does not include E5.
 
 This research build has no clinical validation. The Mac build uses an ad hoc signature and has no notarization. The Windows installer is unsigned. Review distribution permissions, signing, target hardware and site acceptance before deployment.
 

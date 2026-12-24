@@ -14,7 +14,7 @@ Start with the [knowledge map](knowledge/index.md) and [current state](knowledge
 
 ## Workbench UI skills for Codex
 
-Open a checkout containing [the shared skills](.agents/skills/) in Codex. The nine skills are scoped to this repository. No global installation is needed. Type `$` to choose one, or mention it directly, for example `$ui-visual-qa compare sign-in at 100% and 150% scale`. If newly added skills do not appear, restart Codex. See [Codex skill discovery](https://developers.openai.com/codex/skills/).
+Open a checkout containing [the shared skills](.agents/skills/) in Codex. The nine skills are scoped to this repository. No global installation is needed. Type `$` to choose one, or mention it directly, for example `$ui-visual-qa compare the study viewer at 100% and 150% scale`. If newly added skills do not appear, restart Codex. See [Codex skill discovery](https://developers.openai.com/codex/skills/).
 
 | Goal | Skill |
 | --- | --- |

@@ -3,7 +3,7 @@
 Open **02 CHARM processing → CHARM batch**. **Single MRI** retains the original one-case launcher. To open directly in read-only batch monitoring mode:
 
 ```bash
-tools/mri_prototype/.venv/bin/python tools/mri_prototype/prototype.py --batch
+tools/mri_prototype/.venv/bin/python tools/mri_prototype/technical.py --batch
 ```
 
 On Windows use `tools/mri_prototype/.venv/Scripts/python.exe`. Keep `tools/charm_batch` and `tools/charm_gui` beside the prototype. SimNIBS 4.6.0 must be installed separately. No new dependency is required.

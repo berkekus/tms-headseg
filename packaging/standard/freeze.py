@@ -16,10 +16,8 @@ if __name__ == "__main__":
     if sys.platform == "darwin":
         args.extend(["--icon", HERE.parent / "assets/Workbench.icns",
                      "--osx-bundle-identifier", "local.tms.workbench.standard"])
-    for path in ("staged", MAC, TOOLS, TOOLS / "charm_gui", TOOLS / "charm_batch"):
+    for path in ("staged", MAC, TOOLS, TOOLS / "charm_gui"):
         args.extend(["--paths", path])
-    for src, dst in (("mri_prototype/assets", "assets"), ("brain_regions/data", "brain_regions/data"),
-                     ("e1_training/demo.py", "e1_training"), ("charm_batch/run_charm_batch.py", "charm_batch"),
-                     ("charm_batch/*assignment*.csv", "charm_batch")):
+    for src, dst in (("mri_prototype/assets", "assets"), ("brain_regions/data", "brain_regions/data")):
         args.extend(["--add-data", f"{TOOLS / src}:{dst}"])
     subprocess.run(args + ["--add-data", "staged/standard.marker:.", "staged/launch.py"], check=True)

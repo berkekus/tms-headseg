@@ -128,3 +128,9 @@ The local 0.2.3 branch passed 163 Workbench tests on macOS. Disposable profiles 
 ## Standard release numbering
 
 The public successor to 0.2.0 is 0.2.1. Earlier checks refer to internal builds numbered 0.2.1 through 0.2.3. The release combines all three feature sets through 20f2c0e. Internal testers must install the public build manually because the updater compares numeric versions.
+
+## Study viewer packaging
+
+The new source launcher opens a study without authentication. The study library belongs to the OS profile. It starts in a separate database to avoid combining earlier users’ records. The [source-only development tool](../../tools/mri_prototype/technical.py) retains model comparison, functional overlays and batch processing. Standard selects bundled E5 even when development settings specify another model.
+
+On macOS, 155 Workbench tests passed. A stand-in inference process exercised the study workflow through result display. Both source entry points passed offscreen startup. Staged Trial and Standard checks and the frozen macOS Standard viewer and its .app bundle passed offscreen checks for the study window and absence of development modules. These checks do not establish E5 prediction quality, native rendering, installer operation or Windows execution.

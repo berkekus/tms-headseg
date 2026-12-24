@@ -17,7 +17,7 @@ from PySide6.QtWidgets import QApplication
 from mesh_viewer import MeshView
 
 import model
-from prototype import Window
+from technical import TechnicalWindow as Window
 from volume import load_volume
 
 

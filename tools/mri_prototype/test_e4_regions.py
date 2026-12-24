@@ -17,7 +17,7 @@ from PySide6.QtWidgets import QApplication
 
 import model
 from mesh_viewer import MeshView
-from prototype import Window
+from technical import TechnicalWindow as Window
 
 NAMES = {"background": 0, "skin": 1, "skull": 2, "csf": 3, "other_gray_matter": 4, "white_matter": 5,
          "ctx_precentral": 6, "ctx_superiorfrontal": 7, "ignore": 8}

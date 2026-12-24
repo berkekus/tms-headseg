@@ -14,6 +14,20 @@
       "console": "internalConsole",
       "justMyCode": true,
       "subProcess": false
+    },
+    {
+      "name": "MRI Workbench · Model testing",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/tools/mri_prototype/technical.py",
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/tools/mri_prototype/.venv/bin/python",
+      "windows": {
+        "python": "${workspaceFolder}/tools/mri_prototype/.venv/Scripts/python.exe"
+      },
+      "console": "internalConsole",
+      "justMyCode": true,
+      "subProcess": false
     }
   ]
 }

@@ -19,7 +19,7 @@ from PySide6.QtWidgets import QApplication
 
 from mesh_viewer import plane_geometry
 from model import load_model, read_lut, read_surfaces, tissue_for_surface
-from prototype import Window
+from technical import TechnicalWindow as Window
 from volume import load_volume
 
 from headmodel.build_model import build_model

@@ -1,4 +1,4 @@
 interface:
   display_name: "Workbench Visual QA"
   short_description: "Check Qt layouts with synthetic offscreen captures"
-  default_prompt: "Use $ui-visual-qa to compare role selection and sign-in at two window sizes."
+  default_prompt: "Use $ui-visual-qa to compare the physician and development workspaces at two window sizes."

@@ -13,13 +13,11 @@ from unittest.mock import patch
 
 import nibabel as nib
 import numpy as np
-from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt
-from PySide6.QtTest import QTest
-from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QInputDialog, QMessageBox, QPushButton, QStyle, QStyleOptionButton
 
 from prototype import Window
-from visual_theme import apply_light_theme
+from technical import TechnicalWindow
+from study_inference import StudyInference, PHYSICIAN_MODELS
 from workspace_store import WorkspaceStore
 
 
@@ -46,12 +44,12 @@ class WorkspaceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Technical"):
             self.store.save_setup({"experiment": "E3"})
         self.assertEqual(self.store.setup(), {"experiment": "E2"})
-        technical = Window(self.store, technical=True)
+        technical = TechnicalWindow(self.store)
         physician = Window(self.store)
         self.addCleanup(technical.close)
         self.addCleanup(physician.close)
         self.assertGreaterEqual(technical.inference.experiment.findText("E3"), 0)
-        self.assertEqual(physician.inference.experiment.findText("E3"), -1)
+        self.assertNotIn("E3", PHYSICIAN_MODELS)
         technical.inference.experiment.setCurrentText("E3")
         self.assertFalse(technical.inference.save_workstation_button.isEnabled())
         technical.save_workstation_setup()
@@ -62,14 +60,14 @@ class WorkspaceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Technical"):
             self.store.save_setup({"experiment": "E4"})
         self.assertEqual(self.store.setup(), {"experiment": "E2"})
-        technical = Window(self.store, technical=True)
+        technical = TechnicalWindow(self.store)
         self.addCleanup(technical.close)
         technical.inference.experiment.setCurrentText("E4")
         self.assertFalse(technical.inference.save_workstation_button.isEnabled())
         with self.assertRaisesRegex(ValueError, "Technical"):
             technical.validate_physician_setup({"experiment": "E4", "models": {}})
 
-    def test_standard_install_finds_e5_in_both_roles_without_setup(self):
+    def test_standard_install_uses_only_bundled_e5(self):
         from bundled_e5 import FILES, runtime
         from inference_runner import InferenceJob
         root = self.root / "Moved Workbench" / "E5"
@@ -77,26 +75,21 @@ class WorkspaceTests(unittest.TestCase):
             item.parent.mkdir(parents=True, exist_ok=True)
             item.touch()
         runtime(root).chmod(0o755)
+        self.store.save_setup({"experiment": "E2"})
         with (patch("prototype.standard_root", return_value=root),
-              patch("inference_panel.standard_root", return_value=root),
-              patch("inference_runner.standard_root", return_value=root),
-              patch("inference_panel.InferencePanel.read_local_defaults", return_value=None)):
-            for technical in (True, False):
-                window = Window(self.store, technical=technical)
-                self.addCleanup(window.close)
-                panel = window.inference
-                self.assertEqual(panel.experiment.currentText(), "E5")
-                self.assertEqual(panel.python.text(), str(runtime(root)))
-                self.assertEqual(panel.model.text(), str(root / "model"))
-                self.assertFalse(panel.setup_button.isChecked())
-                self.assertFalse(panel.mri.text())
-                self.assertEqual(panel.device.currentData(), "cpu")
-                if not technical:
-                    self.assertIn("E5", window.physician.build_button.text())
+              patch("inference_runner.standard_root", return_value=root)):
+            window = Window(self.store)
+            self.addCleanup(window.close)
+            panel = window.inference
+            self.assertEqual(panel.experiment, "E5")
+            self.assertEqual(panel.python, str(runtime(root)))
+            self.assertEqual(panel.model, str(root / "model"))
+            self.assertEqual(panel.device, "cpu")
+            self.assertIn("E5", window.physician.build_button.text())
             job = InferenceJob(runtime(root), root / "model", self.root / "input.nii",
                                self.root, "test", experiment="E5")
             self.assertEqual(job.command()[:5], [str(runtime(root)), "-I", "-B", "-u", str(root / "worker.py")])
-            self.assertIsNone(self.store.setup())
+            self.assertEqual(self.store.setup(), {"experiment": "E2"})
 
     def test_standard_install_resolves_saved_paths_after_move(self):
         from bundled_e5 import runtime, with_standard_model
@@ -110,7 +103,7 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(with_standard_model(dict(saved, experiment="E1"), self.root)["python"], "/old")
 
     def test_e5_final_fold_is_shared_with_physician_without_test_mri(self):
-        technical = Window(self.store, technical=True)
+        technical = TechnicalWindow(self.store)
         self.addCleanup(technical.close)
         panel = technical.inference
         panel.experiment.setCurrentText("E5")
@@ -131,9 +124,8 @@ class WorkspaceTests(unittest.TestCase):
         self.assertFalse({"E3", "E4"}.intersection(saved["models"]))
         doctor = Window(self.store)
         self.addCleanup(doctor.close)
-        self.assertEqual(doctor.inference.experiment.currentText(), "E5")
-        self.assertEqual(doctor.inference.model.text(), str(model))
-        self.assertFalse(doctor.inference.mri.text())
+        self.assertEqual(doctor.inference.experiment, "E5")
+        self.assertEqual(doctor.inference.model, str(model))
 
     def test_physician_reopens_dkt31_prediction(self):
         import json
@@ -166,7 +158,7 @@ class WorkspaceTests(unittest.TestCase):
             self.assertEqual(reopened.mesh_view.region_atlas.currentData(), "DKT31", reopened.feedback.text())
 
     def test_physician_save_excludes_technical_e3_path(self):
-        technical = Window(self.store, technical=True)
+        technical = TechnicalWindow(self.store)
         self.addCleanup(technical.close)
         model = self.root / "e2-model"
         (model / "fold_0").mkdir(parents=True)
@@ -186,7 +178,7 @@ class WorkspaceTests(unittest.TestCase):
     def test_both_workspaces_start_with_one_voxel_and_half_smoothing(self):
         for technical in (True, False):
             with self.subTest(technical=technical):
-                window = Window(self.store, technical=technical)
+                window = TechnicalWindow(self.store) if technical else Window(self.store)
                 self.addCleanup(window.close)
                 self.assertEqual(window.mesh_view.detail.currentData(), 1)
                 self.assertEqual(window.mesh_view.smoothing.value(), 0.5)
@@ -201,7 +193,7 @@ class WorkspaceTests(unittest.TestCase):
             image.header.set_xyzt_units("mm")
             nib.save(image, path)
 
-        technical = Window(self.store, technical=True)
+        technical = TechnicalWindow(self.store)
         self.addCleanup(technical.close)
         model = self.root / "model"
         (model / "fold_0").mkdir(parents=True)
@@ -221,12 +213,11 @@ class WorkspaceTests(unittest.TestCase):
         self.assertFalse(panel.run_button.isEnabled())
         legacy = {"experiment": "E1", "models": {"E1": str(model)}, "python": sys.executable,
                   "output": str(results_dir), "mri": str(paths[1])}
-        with patch.object(type(panel), "read_local_defaults", return_value=legacy):
+        with patch.object(StudyInference, "read_local_defaults", return_value=legacy):
             fallback = Window(self.store)
             self.addCleanup(fallback.close)
         self.assertIsNone(self.store.setup())
-        self.assertEqual(fallback.inference.model.text(), str(model))
-        self.assertFalse(fallback.inference.mri.text())
+        self.assertEqual(fallback.inference.model, str(model))
         self.assertNotIn("mri", fallback.physician.setup)
         panel.save_workstation_button.click()
         settings = self.store.setup()
@@ -241,9 +232,8 @@ class WorkspaceTests(unittest.TestCase):
             window = Window(self.store)
             self.addCleanup(window.close)
             flow = window.physician
-            self.assertEqual([window.tabs.isTabVisible(i) for i in range(4)], [True, False, True, False])
-            self.assertFalse(window.inference.mri.text())
-            self.assertEqual(window.inference.model.text(), str(model))
+            self.assertEqual([window.tabs.tabText(i) for i in range(window.tabs.count())], ["MRI images", "3D view"])
+            self.assertEqual(window.inference.model, str(model))
             layout = window.centralWidget().layout()
             self.assertIs(layout.itemAt(layout.count() - 1).layout().itemAt(1).widget(), flow.back_button)
             with patch.object(QFileDialog, "getOpenFileName", return_value=(str(paths[0]), "")) as choose:
@@ -253,11 +243,10 @@ class WorkspaceTests(unittest.TestCase):
             self.assertEqual(flow.source_path, paths[0].resolve())
             with patch.object(flow, "output_directory", return_value=self.root), patch.object(window.inference, "start") as start:
                 flow.build_button.click()
-            start.assert_called_once_with()
-            self.assertEqual(Path(window.inference.mri.text()), paths[0].resolve())
+            start.assert_called_once_with(paths[0].resolve(), self.root)
             window.inference.completed.emit(SimpleNamespace(mri=paths[0], prediction=paths[1], assume_mm=False))
             self.wait_idle(window)
-            self.assertEqual(window.tabs.currentIndex(), 2, window.feedback.text())
+            self.assertIs(window.tabs.currentWidget(), window.mesh_view, window.feedback.text())
 
             self.assertEqual(window.head_model.surface_step, 1)
             self.assertEqual(window.head_model.surface_smoothing, 0.5)

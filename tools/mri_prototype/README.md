@@ -30,7 +30,7 @@ root. If macOS asks whether to open the downloaded file, use Finder's **Open**
 action only for your trusted checkout. The launcher does not bypass system checks.
 
 In VS Code, open the repository folder, select **Run and Debug** (`Ctrl+Shift+D`),
-choose **MRI Workbench**, and press **F5** or the green start button. The checked-in
+choose **MRI Workbench** for studies or **MRI Workbench · Model testing** for development, and press **F5** or the green start button. The checked-in
 launch configuration selects this tool's `.venv` on Windows/macOS/Linux and sends
 diagnostics to the Debug Console. **Ctrl+F5** starts without debugging. This needs
 the Microsoft Python Debugger extension and the initial environment setup below.
@@ -57,8 +57,8 @@ SimNIBS must be installed separately to create a model. MRI and existing-model i
 
 ## Physician and Technical Team workspaces
 
-1. Start Workbench to open Physician directly. For model tests run `python tools/mri_prototype/prototype.py --technical` from the project root.
-2. In **AI segmentation → Model setup**, choose the model version, trained model folder, inference Python, and physician results folder. Select **Save for Physician workspace**. The **Settings** menu’s **Physician model setup** shortcut opens the same section. **Test T1 MRI** and **Test results folder** are for optional technical test runs. Until the first save, Workbench can use a valid existing `outputs/workbench/settings.json` model configuration. Physician runs always use the T1 MRI opened in the study. For optional detailed head reconstruction, set the CHARM launcher in **Reference tools** before saving. Choose output folders outside Git.
+1. Both installers open the study viewer only. The development tools below require a source checkout. Start Workbench to open Physician directly. For model tests run `tools/mri_prototype/.venv/bin/python tools/mri_prototype/technical.py` from the project root on macOS or use the VS Code model testing configuration above.
+2. In the development tool, open **AI segmentation → Model setup** and choose the model version, trained model folder, inference Python, and physician results folder. Select **Save for Physician workspace** to configure the source viewer. Standard always uses the installed E5 model. The **Settings** menu’s **Physician model setup** shortcut opens the same section. **Test T1 MRI** and **Test results folder** are for optional technical test runs. Until the first save, Workbench can use a valid existing `outputs/workbench/settings.json` model configuration. Physician runs always use the T1 MRI opened in the study. For optional detailed head reconstruction, set the CHARM launcher in **Reference tools** before saving. Choose output folders outside Git.
 3. In Physician, select **Open T1 MRI**, inspect the slices, then choose **Build 3D view**. **Create detailed head model** is a separate CHARM path. A matching T2 can be added there if available.
 4. Use **Tissues**, **Surface**, and **Brain regions** in the 3D inspector. **Reset camera** restores the default orientation and fits the visible geometry. The available controls depend on the result. Tissue detail and smoothing use segmentation labels. Atlas colors, region visibility, click-to-identify, and M1/DLPFC highlighting use compatible CHARM cortical surfaces and locally available atlas data. Eye surfaces are listed when present in the model.
 5. Select **Save view** to keep the camera, tissue settings, slices, overlays, active atlas, and confirmed reviews with their notes in one named view. **Back to studies** is at the lower right of an open study and prompts about unsaved view changes. **Open saved study** reopens the linked result and the active saved view. If the source moved, **Locate original MRI** verifies the file before opening it. Keep the original NIfTI and result files in place for subsequent review.
@@ -69,7 +69,7 @@ The current source opens without registration or sign-in. Everyone using the sam
 
 Segmentation results start with **1-voxel surface detail** and **0.50 surface smoothing** in both workspaces, including results reopened without a saved view. Users can change them; saved views keep their explicit settings. Imported meshes retain their original geometry.
 
-**E3 technical test:** Sign in as **Technical Team**, open **AI segmentation**, select **E3**, then choose the completed `nnUNetTrainer_E3Preliminary__nnUNetPlans__3d_fullres` folder. Use the 100-epoch main model, not `E3Smoke`. Choose a Test T1 MRI and Test results folder, then **Run test E3 segmentation**. E3 cannot be saved for Physician workspace; physicians can use E1, E2 or [E5](INFERENCE.md#e5-for-both-workspaces). The same separate inference Python is used for all models. See [E3 inference details](INFERENCE.md#e3-technical-team-only).
+**E3 technical test:** Launch `technical.py`, open **AI segmentation**, select **E3**, then choose the completed `nnUNetTrainer_E3Preliminary__nnUNetPlans__3d_fullres` folder. Use the 100-epoch main model, not `E3Smoke`. Choose a Test T1 MRI and Test results folder, then **Run test E3 segmentation**. E3 cannot be saved for Physician workspace; physicians can use E1, E2 or [E5](INFERENCE.md#e5-for-both-workspaces). The same separate inference Python is used for all models. See [E3 inference details](INFERENCE.md#e3-technical-team-only).
 
 ## Workflow
 
@@ -115,7 +115,7 @@ estimates are withdrawn instead of counting down indefinitely. Batch estimates
 use the median of at least two completed cases in that batch and cover only
 queued cases, excluding the active case. All estimates may change.
 
-Sign-in and the workspace start maximized within the available desktop, respecting display scaling
+Both workspaces start maximized within the available desktop, respecting display scaling
 and the taskbar. Inspection controls scroll on shorter displays; smaller windows
 can scroll the inspection page instead of clipping slice controls.
 The E1/E2 inference page also scrolls in shorter windows so model settings and
@@ -156,7 +156,7 @@ The same button opens a folder exported by [`tools/headmodel`](../headmodel/READ
 
 MRI, segmentation, and tagged mesh surfaces are read in the background. The lookup table supplies tissue names and colors for both the slice overlays and 3D controls; absent names stay numeric. **Open model report** opens the selected folder's report without needing a processing job in this session.
 
-Select **3D view** to rotate with left drag, pan with Shift-drag, and zoom with the wheel. Each surface has visibility and opacity controls. The initial view shows gray matter with transparent scalp where those tags exist. **Brain** and **Head (skin)** are tissue presets. **Reset camera** above the canvas restores orientation and framing while keeping the visible layers. Check a tissue to enable its opacity control. Tap the track, drag its handle or use arrow keys to adjust the value. Scrolling over a sidebar setting moves the panel without editing slider, number or closed dropdown values. During a drag the preview uses simpler transparency. Release the handle to restore full rendering. **Hide panel** expands the canvas. The header offers **Dark mode** and **Full screen** (F11, Esc to exit) across workspaces and sign-in. In Physician, **Review** groups results, saved views and reports. The orientation cube labels R/L, A/P, and S/I.
+Select **3D view** to rotate with left drag, pan with Shift-drag, and zoom with the wheel. Each surface has visibility and opacity controls. The initial view shows gray matter with transparent scalp where those tags exist. **Brain** and **Head (skin)** are tissue presets. **Reset camera** above the canvas restores orientation and framing while keeping the visible layers. Check a tissue to enable its opacity control. Tap the track, drag its handle or use arrow keys to adjust the value. Scrolling over a sidebar setting moves the panel without editing slider, number or closed dropdown values. During a drag the preview uses simpler transparency. Release the handle to restore full rendering. **Hide panel** expands the canvas. The header offers **Dark mode** and **Full screen** (F11, Esc to exit) in both workspaces. In Physician, **Review** groups results, saved views and reports. The orientation cube labels R/L, A/P, and S/I.
 
 **Show MRI slice planes** places the three current MRI slices into the same physical coordinate system as the mesh. Slice positions and contrast follow the inspection tab's controls. Original mesh node coordinates are retained in subject-world millimeters; the MRI affine places the image planes. No additional mesh transform, smoothing, decimation, or registration is applied. Visual checks remain necessary; bounding-box overlap alone does not establish anatomical alignment.
 
@@ -189,7 +189,7 @@ From Physician, choose **Open existing head model…** and select the complete m
 To preload an existing model without starting CHARM:
 
 ```bash
-tools/mri_prototype/.venv/bin/python tools/mri_prototype/prototype.py --model /path/to/m2m_SUBJECT
+tools/mri_prototype/.venv/bin/python tools/mri_prototype/technical.py --model /path/to/m2m_SUBJECT
 ```
 
 Loading and resampling run in a background thread. Import controls are disabled during loading or processing; slice and contrast controls remain available. Closing during image loading asks you to wait for loading to finish. Closing during a CHARM run retains the existing confirmation/cancellation behavior. No reconstruction starts automatically, and original MRI/label files are never written.
@@ -249,7 +249,7 @@ This first measures where a single bright voxel lands in an orthographic render 
 `--smoke-test` opens the window and exits once any requested preload finishes. For example:
 
 ```bash
-tools/mri_prototype/.venv/bin/python tools/mri_prototype/prototype.py --ernie --smoke-test
+tools/mri_prototype/.venv/bin/python tools/mri_prototype/technical.py --ernie --smoke-test
 ```
 
 Initial slice-only prototype observations on 2026-11-02 on the development Apple Silicon Mac:

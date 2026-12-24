@@ -28,6 +28,7 @@ def main():
     from PySide6.QtWidgets import QApplication
     from visual_theme import apply_light_theme
     from prototype import Window
+    from technical import TechnicalWindow
     from workspace_store import WorkspaceStore
 
     app = QApplication([])
@@ -47,7 +48,7 @@ def main():
     with tempfile.TemporaryDirectory() as store_dir:
         store = WorkspaceStore(store_dir)
         for name in ("physician", "technical"):
-            dialog = Window(store, technical=name == "technical")
+            dialog = TechnicalWindow(store) if name == "technical" else Window(store)
             try:
                 dialog.resize(args.width, args.height)
                 dialog.show()
@@ -57,7 +58,7 @@ def main():
                 if image.isNull() or not image.save(str(path), "PNG"):
                     raise RuntimeError(f"Could not save {path}")
                 report["screens"][name] = {
-                    "file": path.name, "logical": [dialog.width(), dialog.height()],
+                    "file": path.name, "logical": [dialog.size().width(), dialog.size().height()],
                     "pixels": [image.width(), image.height()], "scale": image.devicePixelRatio(),
                 }
             finally:

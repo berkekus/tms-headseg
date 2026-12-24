@@ -143,8 +143,8 @@ class InferenceRunner(Runner):
         """Use prior completed desktop timings for the same source and run settings."""
         job = self.job
         roots = [job.output]
-        if job.output.parent.name == ".workbench-users":
-            roots.append(job.output.parent.parent)
+        if job.output.name == "workbench-results":
+            roots.append(job.output.parent)
         try:
             modified = max(path.stat().st_mtime_ns for path in
                            (job.mri, job.model / checkpoint_path(job.experiment), job.model / "plans.json"))

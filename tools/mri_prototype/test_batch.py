@@ -14,7 +14,7 @@ import unittest
 from unittest.mock import patch
 
 from PySide6.QtWidgets import QApplication, QMessageBox
-from prototype import Window
+from technical import TechnicalWindow as Window
 
 try:
     desktop = importlib.import_module("batch_runner")

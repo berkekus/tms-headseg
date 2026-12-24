@@ -2,6 +2,8 @@
 
 ## 2026-12-23
 
+- Separated [model testing](../tools/mri_prototype/README.md#physician-and-technical-team-workspaces) from the study viewer and recorded [packaging checks](experiments/workbench-atlas-ui.md#study-viewer-packaging).
+
 - Removed local authentication and started a separate [study library](../tools/mri_prototype/README.md#local-studies) per OS profile.
 
 - Prepared the [Standard 0.2.1 release](experiments/workbench-atlas-ui.md#standard-release-numbering) with all changes through 20f2c0e.

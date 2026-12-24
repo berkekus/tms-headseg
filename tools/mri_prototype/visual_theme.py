@@ -181,7 +181,6 @@ def stylesheet(dark=False):
             QTabBar::tab:selected, QTabBar::tab:selected:hover { color: white; background: #10786e; }
             QPushButton#primary:hover { background: #13867c; }
             QPushButton#primary:disabled { background: #263542; color: #9bb0c1; }
-            QLabel#welcomeMark { color: #80e0cf; }
             QWidget#reviewCard { background: #173338; border-color: #376367; }
             QLabel#reviewStep { color: #91e6d4; }
             QLabel#demoStatus, QLabel#reviewMeasure { color: #dbebed; }
@@ -200,17 +199,11 @@ def stylesheet(dark=False):
         QLabel#workbenchTitle { font-size: 26px; font-weight: 600; color: #152b3b; }
         QLabel#subtitle { color: #52677a; font-size: 12px; }
         QLabel#welcomeTitle { font-size: 24px; font-weight: 600; color: #152b3b; }
-        QLabel#welcomeHero { font-size: 52px; font-weight: 700; color: #152b3b; }
-        QLabel#welcomeSubtitle { font-size: 18px; color: #52677a; }
-        QLabel#welcomeMark { font-size: 24px; color: #0f766e; background: #e4f2ef; border-radius: 12px; }
-        QFrame#welcomeLine { background: #0f766e; }
-        QFrame#authHeader { background: #ffffff; border-bottom: 1px solid #d9e3ea; }
-        QLabel#authTitle { font-size: 38px; font-weight: 650; color: #152b3b; }
-        QFrame#authCard { background: #ffffff; border: 1px solid #d9e3ea; border-radius: 14px; }
-        QWidget#workspaceChoices QLabel, QFrame#authCard QLabel { font-size: 16px; }
-        QWidget#workspaceChoices QLabel#authTitle, QFrame#authCard QLabel#authTitle { font-size: 38px; }
-        QFrame#authCard QLabel#cardTitle { font-size: 20px; }
-        QFrame#authCard QLineEdit { min-height: 27px; font-size: 16px; }
+        QLabel#studyTitle { font-size: 38px; font-weight: 650; color: #152b3b; }
+        QFrame#studyCard { background: #ffffff; border: 1px solid #d9e3ea; border-radius: 14px; }
+        QWidget#studyHome QLabel, QFrame#studyCard QLabel { font-size: 16px; }
+        QWidget#studyHome QLabel#studyTitle, QFrame#studyCard QLabel#studyTitle { font-size: 38px; }
+        QFrame#studyCard QLabel#cardTitle { font-size: 20px; }
         QListWidget#regionList::indicator { width: 17px; height: 17px; border: 1px solid #869eaf; border-radius: 5px; background: #ffffff; }
         QListWidget#regionList::indicator:checked { background: #168447; border-color: #116b39; image: url("__ICONS__/check.svg"); }
         QWidget#reviewCard { background: #eef8f6; border: 1px solid #afdcd4; border-radius: 10px; }

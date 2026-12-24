@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mri_prototype"))
 from PySide6.QtCore import QTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from prototype import Window  # noqa: E402
+from technical import TechnicalWindow as Window  # noqa: E402
 
 DETAIL_VOXELS = 1   # surface sampling step for the 3D view
 SMOOTHING = 0.5     # Workbench's Slicer-style smoothing factor, 0-1

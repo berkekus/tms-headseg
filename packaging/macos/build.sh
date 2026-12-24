@@ -20,11 +20,8 @@ swift "$src/Installer.swift" "$version"
 cp "$src/../assets/Workbench.icns" .
 python -m PyInstaller --windowed --onedir --name "$name" --icon Workbench.icns \
   --osx-bundle-identifier local.tms.workbench.trial \
-  --paths staged --paths "$src" --paths "$tools" --paths "$tools/charm_gui" --paths "$tools/charm_batch" \
+  --paths staged --paths "$src" --paths "$tools" --paths "$tools/charm_gui" \
   --add-data "$desktop/assets:assets" --add-data "$tools/brain_regions/data:brain_regions/data" \
-  --add-data "$tools/e1_training/demo.py:e1_training" \
-  --add-data "$tools/charm_batch/run_charm_batch.py:charm_batch" \
-  --add-data "$tools/charm_batch/*assignment*.csv:charm_batch" \
   --hidden-import brain_regions.volume_regions --exclude-module tkinter \
   --exclude-module pytest --exclude-module IPython staged/launch.py
 app="dist/$name.app"

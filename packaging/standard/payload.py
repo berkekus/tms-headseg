@@ -37,11 +37,15 @@ def prepare(archive, target):
     stage_model(archive, target / "model")
     for src in (HERE / "worker.py", TOOLS / "mri_prototype/bundled_e5.py"):
         shutil.copy(src, target)
-    for module in ("headmodel", "nnunet_prep", "e1_training"):
+    modules = {
+        "headmodel": ("__init__.py", "model_io.py", "export.py", "images.py", "labels.py",
+                      "reversible.py", "frames.py", "surfaces.py"),
+        "nnunet_prep": ("head_crop.py",),
+        "e1_training": ("demo.py", "surface_view.py", "surface_controls.js"),
+    }
+    for module, names in modules.items():
         dst = target / "tools" / module
         dst.mkdir(parents=True)
-        names = ("demo.py", "surface_view.py", "surface_controls.js") if module == "e1_training" else (
-            p.name for p in (TOOLS / module).glob("*.py") if not p.name.startswith("test_"))
         for name in names:
             shutil.copy(TOOLS / module / name, dst)
     with tempfile.TemporaryDirectory() as tmp:

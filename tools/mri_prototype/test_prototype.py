@@ -15,7 +15,7 @@ import nibabel as nib
 import numpy as np
 from PySide6.QtWidgets import QApplication, QDialog, QPlainTextEdit
 
-from prototype import Window
+from technical import TechnicalWindow as Window
 from viewer import render_slice, label_color
 from volume import load_functional_map, load_volume, load_labels, slice_data
 

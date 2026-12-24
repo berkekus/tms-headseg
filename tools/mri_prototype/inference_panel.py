@@ -3,7 +3,6 @@
 E3 and E4 are Technical Team experiments; E1, E2 and E5 can be saved for the Physician workspace."""
 
 from datetime import datetime, timezone
-import json
 from pathlib import Path
 import sys
 
@@ -23,9 +22,9 @@ from PySide6.QtWidgets import (
 from inference_runner import InferenceJob, InferenceRunner, checkpoint_path
 from time_estimates import duration, prediction_progress
 from visual_theme import Choice, RowCheckBox, bind_disclosure, compact_action, compact_choice
+from study_inference import StudyInference
 
 
-PHYSICIAN_MODELS = ("E1", "E2", "E5")
 TECHNICAL_ONLY = ("E3", "E4")
 
 
@@ -34,9 +33,9 @@ class InferencePanel(QWidget):
     completed = Signal(object)
     notice = Signal(str, str, str)
 
-    def __init__(self, *, technical=True):
+    def __init__(self):
         super().__init__()
-        self.experiments = ("E1", "E2", *TECHNICAL_ONLY, "E5") if technical else PHYSICIAN_MODELS
+        self.experiments = ("E1", "E2", *TECHNICAL_ONLY, "E5")
         self.runner = None
         self.error = ""
         self.available = True
@@ -164,8 +163,7 @@ class InferencePanel(QWidget):
         layout.addStretch()
         e2 = Path.home() / "Downloads/E2_L4_001/Dataset002_E2Charm/nnUNetTrainer_E2Preliminary__nnUNetPlans__3d_fullres"
         self.model_paths = {"E1": self.model.text(), "E5": "", "E2": str(e2) if (e2 / "fold_0/checkpoint_final.pth").is_file() else ""}
-        if technical:
-            self.model_paths.update(dict.fromkeys(TECHNICAL_ONLY, ""))
+        self.model_paths.update(dict.fromkeys(TECHNICAL_ONLY, ""))
         self.selected_experiment = "E1"
         self.experiment.currentTextChanged.connect(self.change_experiment)
 
@@ -203,16 +201,7 @@ class InferencePanel(QWidget):
         """Prefill reviewed local paths; never start work or enable unit assumptions."""
         self.apply_local_defaults(self.read_local_defaults(path))
 
-    @staticmethod
-    def read_local_defaults(path=None):
-        path = Path(path) if path is not None else Path(__file__).resolve().parents[2] / "outputs/workbench/settings.json"
-        try:
-            if path.stat().st_size > 32_768:
-                return None
-            data = json.loads(path.read_text(encoding="utf-8"))
-            return data if isinstance(data, dict) else None
-        except (OSError, ValueError):
-            return None
+    read_local_defaults = staticmethod(StudyInference.read_local_defaults)
 
     def apply_local_defaults(self, data):
         if not isinstance(data, dict):

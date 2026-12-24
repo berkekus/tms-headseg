@@ -331,7 +331,7 @@ class RegionViewTest(unittest.TestCase):
             validated_entries(record, v)
 
     def test_technical_save_point_writes_selected_entry_and_note_only(self):
-        from prototype import Window
+        from technical import TechnicalWindow as Window
         from review_geometry import read_entries
         window = Window()
         self.addCleanup(window.close)

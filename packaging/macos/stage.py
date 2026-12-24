@@ -10,9 +10,15 @@ standard = "--standard" in sys.argv
 if standard:
     home = 'Path.home() / "MRI Workbench Standard"'
     (target / "standard.marker").write_text("E5 fold 1")
-for module in source.glob("*.py"):
-    if module.name.startswith("test_"):
-        continue
+# Only runtime modules belong in either installer. Development tools stay in source.
+runtime_modules = (
+    "launch", "prototype", "physician_workspace", "workspace_store", "study_inference",
+    "bundled_e5", "inference_runner", "time_estimates", "mesh_viewer", "model", "volume",
+    "viewer", "visual_theme", "region_review", "review_geometry", "study_guide",
+    "update_installer", "workbench_updates",
+)
+for name in runtime_modules:
+    module = source / f"{name}.py"
     code = module.read_text(encoding="utf-8")
     code = code.replace("Path(__file__).resolve().parents[1]", "Path(sys._MEIPASS)")
     code = code.replace("Path(__file__).resolve().parents[3]", home)

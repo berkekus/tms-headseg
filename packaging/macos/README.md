@@ -1,6 +1,6 @@
 # MRI Workbench Trial for Apple Silicon
 
-This internal viewer trial includes Python, Qt, VTK, the bundled atlases and the [atlas notice](../../tools/brain_regions/data/ATLAS_NOTICE.md). The installer uses a Turkish background and the Workbench trial icon. Its application name and preferences are separate from the development launcher. Inference requires a separately provisioned runtime and trusted model. The DMG contains no model weights, patient scans, automatic downloader or updater.
+This internal viewer trial includes Python, Qt, VTK, the bundled atlases and the [atlas notice](../../tools/brain_regions/data/ATLAS_NOTICE.md). The installer uses a Turkish background and the Workbench trial icon. Its application name and preferences are separate from the development launcher. This viewer opens studies directly. Use Standard for bundled E5 inference or the source checkout for model testing. The DMG contains no model weights, patient scans, automatic downloader or updater.
 
 ## Local build
 

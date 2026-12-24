@@ -43,13 +43,6 @@ class PhysicianWorkspace(QObject):
         self.baseline = None
         window.feedback.setTextFormat(Qt.TextFormat.PlainText)
 
-        for index in (1, 3):
-            window.tabs.setTabVisible(index, False)
-        for widget in (window.labels_button, window.clear_button):
-            widget.hide()
-        # Only the Physician routes enforce the study and unsaved-view checks.
-        for action in window.open_menu.actions():
-            window.open_menu.removeAction(action)
         window.open_files.setToolTip("Open an MRI, a saved study or a head model.")
         self.open_button = window.open_menu.addAction("T1 MRI...", self.open_mri)
         self.studies_button = window.open_menu.addAction("Saved study...", self.open_study)
@@ -79,12 +72,12 @@ class PhysicianWorkspace(QObject):
         bar.addWidget(self.study_label, 1)
         self.reconstruct_button = self.button("Create detailed head model…", self.create_head_model)
         self.build_button = self.button("Build 3D view", self.build, primary=True)
-        experiment = window.inference.experiment.currentText()
+        experiment = window.inference.experiment
         self.build_button.setToolTip(f"Build from the open T1 MRI using {experiment}.")
         if experiment == "E5":
             self.build_button.setText("Build 3D view · E5")
         self.stop_button = self.button("Stop preparation", self.stop)
-        self.review_button = self.button("View in 3D", lambda: window.tabs.setCurrentIndex(2), primary=True)
+        self.review_button = self.button("View in 3D", lambda: window.tabs.setCurrentWidget(window.mesh_view), primary=True)
         self.window.mesh_view.save_point_button.setToolTip(
             "Save this point and note together with all added entries and the current view.")
         self.save_button = self.button("Save view…", self.save_view, primary=True)
@@ -115,18 +108,18 @@ class PhysicianWorkspace(QObject):
         layout.insertWidget(3, self.setup_hint)
 
         welcome = QWidget()
-        welcome.setObjectName("workspaceChoices")
+        welcome.setObjectName("studyHome")
         column = QVBoxLayout(welcome)
         column.setContentsMargins(24, 24, 24, 24)
         column.setSpacing(18)
         column.addStretch(1)
         title = QLabel("Start or open a study")
-        title.setObjectName("authTitle")
+        title.setObjectName("studyTitle")
         column.addWidget(title)
         cards = QHBoxLayout()
         cards.setSpacing(20)
         new_card = QFrame()
-        new_card.setObjectName("authCard")
+        new_card.setObjectName("studyCard")
         card_layout = QVBoxLayout(new_card)
         card_layout.setContentsMargins(24, 24, 24, 24)
         card_layout.setSpacing(14)
@@ -141,7 +134,7 @@ class PhysicianWorkspace(QObject):
         card_layout.addWidget(self.home_open_button)
         cards.addWidget(new_card, 1)
         saved_card = QFrame()
-        saved_card.setObjectName("authCard")
+        saved_card.setObjectName("studyCard")
         saved_layout = QVBoxLayout(saved_card)
         saved_layout.setContentsMargins(24, 24, 24, 24)
         saved_layout.setSpacing(14)
@@ -187,7 +180,7 @@ class PhysicianWorkspace(QObject):
     def refresh(self):
         w = self.window
         result_open = w.head_model is not None and self.result_id is not None
-        viewing_3d = result_open and w.tabs.currentIndex() == 2
+        viewing_3d = result_open and w.tabs.currentWidget() is w.mesh_view
         running = w.inference.busy or w.timer.isActive()
         opened = w.volume is not None
         w.header_subtitle.setVisible(not opened)
@@ -212,9 +205,9 @@ class PhysicianWorkspace(QObject):
         self.reconstruct_button.setVisible(not running and not viewing_3d)
         reasons = []
         if opened and not running and not viewing_3d:
-            if not self.build_button.isHidden() and not (w.inference.python.text() and w.inference.model.text()):
+            if not self.build_button.isHidden() and not w.inference.ready:
                 self.build_button.setEnabled(False)
-                reasons.append("Build 3D view needs a model from the Technical Team.")
+                reasons.append("Build 3D view needs an installed segmentation model.")
             if not w.charm.text() or not Path(w.charm.text()).is_file():
                 self.reconstruct_button.setEnabled(False)
                 reasons.append("Detailed head models need CHARM setup.")
@@ -231,9 +224,9 @@ class PhysicianWorkspace(QObject):
         self.report_action.setEnabled(result_open and self.report_path() is not None)
         self.mesh_action.setEnabled(result_open and w.head_model.kind == "simnibs" and w.head_model.mesh_path is not None)
         self.export_action.setEnabled(w.export_source is not None)
-        w.tabs.setTabEnabled(2, result_open)
+        w.tabs.setTabEnabled(w.tabs.indexOf(w.mesh_view), result_open)
         if running:
-            text = (w.inference.metrics.text() if w.inference.busy else w.elapsed.text())
+            text = (w.inference.metrics if w.inference.busy else w.elapsed.text())
             w.activity_label.setText(("Building 3D view" if w.inference.busy else "Creating head model") + " · " + text)
             w.notifications.setCurrentWidget(w.activity_banner)
 
@@ -303,7 +296,6 @@ class PhysicianWorkspace(QObject):
             panel.set_volume(None)
         w.t1.clear()
         w.t2.clear()
-        w.inference.mri.clear()
         w.metadata.clear()
         w.feedback.setText("Open a new MRI or return to a saved study.")
         w.clear_task_error()
@@ -313,7 +305,7 @@ class PhysicianWorkspace(QObject):
         value = self.setup.get(key)
         root = Path(value).expanduser().resolve() if value else self.store.directory / "results"
         if any((parent / ".git").exists() for parent in (root, *root.parents)):
-            raise ValueError("Technical Team must configure an output folder outside Git.")
+            raise ValueError("Choose an output folder outside Git.")
         path = self.allowed_path(root / MANAGED_FOLDER)
         path.mkdir(parents=True, exist_ok=True, mode=0o700)
         return path
@@ -327,15 +319,14 @@ class PhysicianWorkspace(QObject):
         if w.busy or not self.source_path or not self.confirm_leave():
             return
         try:
-            if not w.inference.python.text() or not w.inference.model.text():
-                raise ValueError("Technical Team can save a model in AI segmentation → Model setup. You can still inspect this MRI.")
+            if not w.inference.ready:
+                raise ValueError("No segmentation model is installed. You can still inspect this MRI.")
             self.verify_current_source()
-            w.inference.output.setText(str(self.output_directory("output")))
+            output = self.output_directory("output")
         except STORE_ERRORS as error:
             w.show_notice("error", "3D setup required", str(error))
             return
-        w.inference.mri.setText(str(self.source_path))
-        w.inference.start()
+        w.inference.start(self.source_path, output)
         self.refresh()
 
     def create_head_model(self):
@@ -344,7 +335,7 @@ class PhysicianWorkspace(QObject):
             return
         if not w.charm.text() or not Path(w.charm.text()).is_file():
             w.show_notice("error", "Head model setup required",
-                          "Technical Team needs to configure the CHARM launcher. You can still open an existing head model.")
+                          "The CHARM launcher is unavailable. You can still open an existing head model.")
             return
         dialog = QDialog(w)
         dialog.setWindowTitle("Create detailed head model")
@@ -559,7 +550,7 @@ class PhysicianWorkspace(QObject):
         self.overlay_button.setChecked(True)
         w.model_loaded(model)
         self.refresh()
-        w.tabs.setCurrentIndex(2)
+        w.tabs.setCurrentWidget(w.mesh_view)
         w.mesh_view.ensure_renderer()
         if state is not None:
             try:

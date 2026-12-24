@@ -6,7 +6,6 @@ import sys
 from tempfile import TemporaryDirectory
 
 from PySide6.QtCore import QElapsedTimer, QStandardPaths, QThread, QTimer, Qt, Signal
-from PySide6.QtGui import QAction, QActionGroup
 from PySide6.QtWidgets import (
     QApplication, QDialog, QDialogButtonBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QMenu,
     QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSizePolicy,
@@ -18,14 +17,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "charm_gui"))
 from app import Window as LauncherWindow
 
 from viewer import SlicePanel, label_color, display_voxel
-from volume import load_functional_map, load_labels, load_volume
+from volume import load_volume
 from model import load_e1_model, load_model, load_predicted_regions
 from mesh_viewer import MeshView, configure_surface_format
-from inference_panel import InferencePanel, PHYSICIAN_MODELS
+from study_inference import StudyInference, PHYSICIAN_MODELS
 from inference_runner import validate_model_files, validate_output_folder
-from batch_panel import BatchPanel
-from visual_theme import DisplayControls, dismiss_button, notice_icon, style_notice_icon, set_message, ValueSlider, NumberField, RowCheckBox
-from visual_theme import apply_light_theme, center_page_content, centered_page, compact_action, refresh_style
+from visual_theme import DisplayControls, dismiss_button, notice_icon, style_notice_icon, set_message, ValueSlider, NumberField
+from visual_theme import apply_light_theme, compact_action, refresh_style
 
 from headmodel.build_model import build_model
 from physician_workspace import PhysicianWorkspace
@@ -49,8 +47,8 @@ class LoadTask(QThread):
             self.failed.emit(str(error) or type(error).__name__)
 
 
-class Window(LauncherWindow):
-    def __init__(self, store=None, *, technical=False):
+class WorkbenchWindow(LauncherWindow):
+    def __init__(self, store=None):
         configure_surface_format()
         super().__init__()
         self.cancel_button.clicked.disconnect()
@@ -70,10 +68,8 @@ class Window(LauncherWindow):
         self.tissues = {}
         self.export_source = None
         self.inference = None
-        self.batch = None
         self.physician = None
         self.store = store
-        self.technical = technical or store is None
         self.setWindowTitle("MRI Workbench")
         self.resize(1440, 900)
         self.setMinimumSize(1100, 740)
@@ -106,31 +102,7 @@ class Window(LauncherWindow):
 
         self.open_files, self.open_menu = file_menu("Open")
         self.export_files, self.export_menu = file_menu("Export")
-        self.open_button = self.open_menu.addAction("MRI...", self.choose_mri)
-        self.open_model_button = self.open_menu.addAction("Head model folder...", self.choose_model)
-        self.open_e1_button = self.open_menu.addAction("Saved segmentation...", self.choose_e1_prediction)
-        self.open_e1_button.setToolTip("Choose an MRI and its saved segmentation.")
-        self.e1_assume_mm = RowCheckBox("E1: assume mm")
-        self.e1_assume_mm.setToolTip("Explicitly treat unknown MRI/prediction units as millimetres for this E1 display only. Original files stay unchanged; physical scale remains unverified.")
-        self.e1_assume_mm.setParent(root)
-        self.e1_assume_mm.hide()
-        self.import_options_button = self.open_files
-        menu = self.import_menu = self.open_menu.addMenu("Segmentation units")
-        menu.setToolTipsVisible(True)
-        choices = QActionGroup(menu)
-        choices.setExclusive(True)
-        self.standard_import_action = QAction("Standard — use MRI file units", choices)
-        self.assume_import_action = QAction("Assume mm — older E1 files (scale unverified)", choices)
-        for action in (self.standard_import_action, self.assume_import_action):
-            action.setCheckable(True)
-            menu.addAction(action)
-        self.standard_import_action.triggered.connect(lambda: self.e1_assume_mm.setChecked(False))
-        self.assume_import_action.triggered.connect(lambda: self.e1_assume_mm.setChecked(True))
-        self.assume_import_action.setToolTip(self.e1_assume_mm.toolTip())
-        self.e1_assume_mm.toggled.connect(self.refresh_import_options)
-        menu.aboutToShow.connect(lambda: self.import_menu_state(True))
-        menu.aboutToHide.connect(lambda: self.import_menu_state(False))
-        self.refresh_import_options()
+        self.configure_imports(root)
         layout.addLayout(header)
         # Reserve one stable slot: messages must not move tabs or hide recovery controls.
         self.notifications = QStackedWidget()
@@ -240,10 +212,6 @@ class Window(LauncherWindow):
         sidebar_column.setFixedWidth(285)
         sidebar_layout = QVBoxLayout(sidebar_column)
         sidebar_layout.setContentsMargins(0, 0, 0, 0)
-        self.open_menu.addSeparator()
-        self.existing_report_button = self.open_menu.addAction("Model report", self.open_head_report)
-        self.example_button = self.open_menu.addAction("Ernie example", self.load_ernie)
-        self.selected_button = self.open_menu.addAction("T1 selected in CHARM", lambda: self.load_mri(self.t1.text()))
         self.export_button = self.export_menu.addAction("Head model...", self.choose_export)
         self.source = QLabel("Open a 3D NIfTI scan to inspect its anatomy before processing.")
         self.source.setWordWrap(True)
@@ -253,38 +221,7 @@ class Window(LauncherWindow):
         self.metadata = QLabel("")
         self.metadata.setWordWrap(True)
         controls.addWidget(self.metadata)
-        self.functional_panel = QWidget()
-        functional_layout = QVBoxLayout(self.functional_panel)
-        functional_layout.setContentsMargins(0, 6, 0, 6)
-        self.functional_button = QPushButton("Add functional map…")
-        self.functional_button.setToolTip("Open a 3D map already aligned and exported on this exact T1 grid.")
-        self.functional_button.clicked.connect(self.choose_functional_map)
-        functional_layout.addWidget(self.functional_button)
-        self.functional_controls = QWidget()
-        display = QVBoxLayout(self.functional_controls)
-        display.setContentsMargins(0, 0, 0, 0)
-        self.functional_name = QLabel()
-        self.functional_name.setWordWrap(True)
-        self.functional_name.setTextFormat(Qt.TextFormat.PlainText)
-        display.addWidget(self.functional_name)
-        display.addWidget(QLabel("Orange: positive · Blue: negative"))
-        self.functional_threshold_label = QLabel()
-        display.addWidget(self.functional_threshold_label)
-        self.functional_threshold = ValueSlider(Qt.Orientation.Horizontal)
-        self.functional_threshold.setRange(0, 100)
-        self.functional_threshold.setAccessibleName("Functional map minimum absolute value, percent of peak")
-        display.addWidget(self.functional_threshold)
-        display.addWidget(QLabel("Functional map opacity"))
-        self.functional_opacity = ValueSlider(Qt.Orientation.Horizontal)
-        self.functional_opacity.setRange(0, 100)
-        self.functional_opacity.setValue(60)
-        self.functional_opacity.setAccessibleName("Functional map opacity")
-        display.addWidget(self.functional_opacity)
-        remove_functional = QPushButton("Remove functional map")
-        remove_functional.clicked.connect(self.clear_functional_map)
-        display.addWidget(remove_functional)
-        functional_layout.addWidget(self.functional_controls)
-        controls.addWidget(self.functional_panel)
+        self.add_map_controls(controls)
         controls.addSpacing(14)
         self.level = NumberField()
         self.level.setRange(-1e12, 1e12)
@@ -303,13 +240,7 @@ class Window(LauncherWindow):
         self.auto_button.clicked.connect(self.auto_contrast)
         controls.addWidget(self.auto_button)
         controls.addSpacing(14)
-        self.labels_button = QPushButton("Add tissue overlay…")
-        self.labels_button.setToolTip("Choose a segmentation of the same MRI to color its tissues.")
-        self.labels_button.clicked.connect(self.choose_labels)
-        controls.addWidget(self.labels_button)
-        self.clear_button = QPushButton("Remove overlay")
-        self.clear_button.clicked.connect(self.clear_overlay)
-        controls.addWidget(self.clear_button)
+        self.add_label_controls(controls)
         self.overlay_title = QLabel("Overlay opacity")
         self.overlay_title.setObjectName("subtitle")
         self.overlay_title.setWordWrap(True)
@@ -334,57 +265,7 @@ class Window(LauncherWindow):
         sidebar_layout.addWidget(self.inspection_sidebar, 1)
         row.addWidget(sidebar_column)
         self.preview_stack = QStackedWidget()
-        self.welcome = QWidget()
-        welcome_layout = QVBoxLayout(self.welcome)
-        welcome_layout.setContentsMargins(18, 18, 18, 18)
-        welcome_title = QLabel("Start here")
-        welcome_title.setObjectName("welcomeTitle")
-        welcome_layout.addWidget(welcome_title)
-        welcome_hint = QLabel("Choose a task below. Nothing runs until you choose your files and start it.")
-        welcome_hint.setWordWrap(True)
-        welcome_layout.addWidget(welcome_hint)
-        cards = QHBoxLayout()
-        self.welcome_open_button = QPushButton("Open an MRI…")
-        self.welcome_open_button.setObjectName("primary")
-        self.welcome_saved_button = QPushButton("Open a saved result…")
-        self.welcome_generate_button = QPushButton("Create a segmentation")
-        for title, description, button, action in (
-            ("1  View MRI images", "Open a T1 MRI (.nii or .nii.gz). Move through three slice views and adjust the contrast.", self.welcome_open_button, self.choose_mri),
-            ("2  Review a saved result", "Choose the matching MRI and segmentation files. View tissue overlays and a 3D preview.", self.welcome_saved_button, self.choose_e1_prediction),
-            ("3  Create a new result", "Use a trained model to segment an MRI. Review the result when it is ready.", self.welcome_generate_button, lambda: self.tabs.setCurrentIndex(3)),
-        ):
-            card = QFrame()
-            card.setObjectName("startCard")
-            card_layout = QVBoxLayout(card)
-            heading = QLabel(title)
-            heading.setWordWrap(True)
-            heading.setObjectName("cardTitle")
-            card_layout.addWidget(heading)
-            detail = QLabel(description)
-            detail.setWordWrap(True)
-            card_layout.addWidget(detail, 1)
-            button.clicked.connect(action)
-            compact_action(button)
-            card_layout.addWidget(button, 0, Qt.AlignmentFlag.AlignLeft)
-            cards.addWidget(card, 1)
-        welcome_layout.addLayout(cards)
-        self.welcome_example_button = QPushButton("Try the public Ernie example")
-        self.welcome_example_button.clicked.connect(self.load_ernie)
-        self.welcome_model_button = QPushButton("Open a model folder…")
-        self.welcome_model_button.setToolTip("Open a SimNIBS head model or an exported project model folder.")
-        self.welcome_model_button.clicked.connect(self.choose_model)
-        self.welcome_model_button.setFlat(True)
-        self.welcome_auxiliary = QWidget()
-        auxiliary_layout = QHBoxLayout(self.welcome_auxiliary)
-        auxiliary_layout.setContentsMargins(0, 0, 0, 0)
-        auxiliary_layout.setSpacing(12)
-        for button in (self.welcome_example_button, self.welcome_model_button):
-            compact_action(button)
-            auxiliary_layout.addWidget(button)
-        auxiliary_layout.addStretch(1)
-        welcome_layout.addWidget(self.welcome_auxiliary)
-        welcome_layout.addStretch()
-        self.preview_stack.addWidget(self.welcome)
+        self.add_home()
         self.slice_container = QWidget()
         views = QHBoxLayout(self.slice_container)
         views.setContentsMargins(0, 0, 0, 0)
@@ -400,35 +281,7 @@ class Window(LauncherWindow):
         inspection_scroll.setWidgetResizable(True)
         inspection_scroll.setWidget(inspection)
         self.tabs.addTab(inspection_scroll, "MRI images")
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setWidget(processing)
-        self.processing_tabs = QTabWidget()
-        self.processing_tabs.setObjectName("referenceModes")
-        self.processing_tabs.tabBar().setObjectName("referenceModeBar")
-        self.processing_tabs.addTab(scroll, "Single MRI")
-        self.batch = BatchPanel()
-        batch_scroll = QScrollArea()
-        batch_scroll.setWidgetResizable(True)
-        batch_scroll.setWidget(self.batch)
-        self.processing_tabs.addTab(batch_scroll, "CHARM batch")
-        self.batch.busy_changed.connect(self.update_controls)
-        self.batch.notice.connect(self.show_notice)
-        self.reference_page = QFrame()
-        self.reference_page.setObjectName("referencePanel")
-        reference_layout = QVBoxLayout(self.reference_page)
-        reference_layout.setContentsMargins(18, 16, 18, 18)
-        reference_layout.setSpacing(10)
-        reference_title = QLabel("Reference tools")
-        reference_title.setObjectName("referenceTitle")
-        reference_layout.addWidget(reference_title)
-        reference_hint = QLabel("Choose a mode below: process one MRI or manage a CHARM batch.")
-        reference_hint.setWordWrap(True)
-        reference_hint.setObjectName("subtitle")
-        reference_layout.addWidget(reference_hint)
-        reference_layout.addWidget(self.processing_tabs, 1)
-        self.reference_shell = centered_page(self.reference_page)
-        self.tabs.addTab(self.reference_shell, "Reference tools")
+        self.add_processing(processing)
         self.mesh_view = MeshView()
         self.demo_export = self.export_menu.addAction("Anatomy review (JSON)...", self.export_demo)
         self.demo_pdf = self.export_menu.addAction("Anatomy report (PDF)...", lambda: self.export_demo(pdf=True))
@@ -440,21 +293,8 @@ class Window(LauncherWindow):
         self.mesh_view.detail_requested.connect(self.change_surface_detail)
         self.mesh_view.regions_requested.connect(self.change_regions)
         self.tabs.addTab(self.mesh_view, "3D view")
-        self.inference = InferencePanel(technical=self.technical)
-        self.inference_scroll = QScrollArea()
-        self.inference_scroll.setWidgetResizable(True)
-        self.inference_scroll.setWidget(self.inference)
-        center_page_content(self.inference_scroll, self.inference)
-        self.tabs.addTab(self.inference_scroll, "AI segmentation")
+        self.add_inference()
         self.tabs.tabBar().setDrawBase(False)
-        self.processing_tabs.tabBar().setDrawBase(False)
-        for index, help_text in enumerate((
-            "Open an MRI, move through its slices, and add a saved tissue overlay.",
-            "Optional SimNIBS CHARM reconstruction and batch monitoring. Not needed to view an MRI or use our AI model.",
-            "Rotate the loaded result and show or hide its tissues and MRI planes.",
-            "Generate a new segmentation with a trained model; E3 and E4 are Technical Team only. This is not model training.",
-        )):
-            self.tabs.setTabToolTip(index, help_text)
         self.inference.busy_changed.connect(self.update_controls)
         self.inference.notice.connect(self.show_notice)
         self.inference.completed.connect(self.inference_completed)
@@ -473,8 +313,6 @@ class Window(LauncherWindow):
         for control in (self.level, self.width):
             control.valueChanged.connect(self.refresh_slices)
         self.opacity.valueChanged.connect(self.refresh_slices)
-        self.functional_threshold.valueChanged.connect(self.refresh_slices)
-        self.functional_opacity.valueChanged.connect(self.refresh_slices)
         for panel in self.panels:
             panel.slider.valueChanged.connect(lambda index, axis=panel.axis: self.mesh_view.move_plane(axis, index))
         self.update_controls()
@@ -482,23 +320,27 @@ class Window(LauncherWindow):
         if store is not None:
             self.configure_workspace(header, layout)
 
-    def configure_workspace(self, header, layout):
-        setup = with_standard_model(self.store.setup(), standard_root())
-        physician = not self.technical
-        if physician:
-            self.inference.python.clear()
-            self.inference.model.clear()
-            self.inference.model_paths = dict.fromkeys(PHYSICIAN_MODELS, "")
-            if setup is None:
-                setup = self.local_physician_setup()
-        if not physician:
-            self.inference.restore_local_defaults()
-        if setup is not None:
-            defaults = setup if physician else {key: value for key, value in setup.items() if key not in ("mri", "output")}
-            self.inference.apply_local_defaults(defaults)
-            for key, field in (("charm", self.charm), ("charm_output", self.output)):
-                if key in setup:
-                    field.setText(setup[key])
+    def configure_imports(self, root):
+        pass
+
+    def add_map_controls(self, controls):
+        pass
+
+    def add_label_controls(self, controls):
+        pass
+
+    def add_home(self):
+        pass
+
+    def add_processing(self, processing):
+        # Keep the single-study CHARM controls alive for reconstruction.
+        processing.setParent(self)
+        processing.hide()
+
+    def set_map_display(self, panel):
+        pass
+
+    def settings_menu(self, header):
         settings_button = QToolButton()
         settings_button.setText("Settings")
         settings_button.setObjectName("importOptions")
@@ -507,24 +349,8 @@ class Window(LauncherWindow):
         menu.setObjectName("settingsMenu")
         menu.setFont(settings_button.font())
         settings_button.setMenu(menu)
-        if not physician or INSTALLED_VERSION:
-            header.addWidget(settings_button)
-        if physician:
-            self.inference.mri.clear()
-            self.notifications.setFixedHeight(80)
-            self.physician = PhysicianWorkspace(self, self.store, setup, header, layout)
-        else:
-            output = setup.get("output", "") if setup is not None else self.inference.output.text()
-            self.inference.add_physician_setup(output, self.save_workstation_setup)
-            menu.addAction("Physician model setup…", self.open_physician_setup)
-        if INSTALLED_VERSION and "--smoke-test" not in sys.argv:
-            self.updates = UpdateButton(self, menu, INSTALLED_VERSION)
-            header.insertWidget(header.indexOf(settings_button), self.updates)
-
-    def open_physician_setup(self):
-        self.tabs.setCurrentWidget(self.inference_scroll)
-        self.inference.setup_button.setChecked(True)
-        self.inference_scroll.verticalScrollBar().setValue(0)
+        header.addWidget(settings_button)
+        return menu
 
     def validate_physician_setup(self, setup):
         experiment = setup.get("experiment")
@@ -541,47 +367,6 @@ class Window(LauncherWindow):
         output = Path(setup["output"]).expanduser() if setup.get("output") else self.store.directory
         validate_output_folder(output, model)
 
-    def local_physician_setup(self):
-        local = self.inference.read_local_defaults() or {}
-        keys = ("experiment", "models", "python", "output", "device", "tta")
-        setup = {key: local[key] for key in keys if key in local}
-        try:
-            self.validate_physician_setup(setup)
-        except (OSError, TypeError, ValueError):
-            return None
-        return setup
-
-    def save_workstation_setup(self):
-        if not self.technical or self.busy:
-            return
-        settings = self.inference.workstation_defaults()
-        settings["models"] = {key: value for key, value in settings["models"].items() if key in PHYSICIAN_MODELS}
-        settings.update(charm=self.charm.text().strip(), charm_output=self.output.text().strip())
-        try:
-            self.validate_physician_setup(settings)
-            self.store.save_setup(settings)
-        except STORE_ERRORS as error:
-            self.show_notice("error", "Setup could not be saved", str(error))
-            return
-        self.show_notice("success", "Physician model saved",
-                         "New physician sessions use this setup with the T1 MRI opened in each study.")
-
-    def refresh_import_options(self):
-        assumed = self.e1_assume_mm.isChecked()
-        self.standard_import_action.setChecked(not assumed)
-        self.assume_import_action.setChecked(assumed)
-        self.open_files.setText("Open (assume mm)" if assumed else "Open")
-        self.import_menu.setTitle("Segmentation units - " + ("assume mm" if assumed else "standard"))
-        self.import_options_button.setProperty("attention", assumed)
-        self.import_options_button.setToolTip(
-            "Optional. Current choice: assume mm for older E1 files; physical scale is unverified."
-            if assumed else "Open an MRI, model folder or saved result. Standard units come from the MRI header.")
-        refresh_style(self.import_options_button)
-
-    def import_menu_state(self, opened):
-        self.import_options_button.setProperty("menuOpen", opened)
-        refresh_style(self.import_options_button)
-
     def show_fitted(self):
         """Use Qt's logical desktop bounds, including display scaling and taskbars."""
         screen = self.screen() or QApplication.primaryScreen()
@@ -594,100 +379,34 @@ class Window(LauncherWindow):
     @property
     def busy(self):
         return (self.task is not None or self.timer.isActive()
-                or (self.inference is not None and self.inference.busy)
-                or (self.batch is not None and self.batch.busy))
+                or (self.inference is not None and self.inference.busy))
+
+    @property
+    def processing_blocked(self):
+        return False
 
     def update_controls(self):
         busy = self.busy
-        for control in (self.open_button, self.open_model_button, self.example_button, self.selected_button,
-                        self.open_e1_button, self.e1_assume_mm, self.import_options_button,
-                        self.welcome_open_button, self.welcome_saved_button, self.welcome_generate_button,
-                        self.welcome_model_button, self.welcome_example_button):
-            control.setEnabled(not busy)
         self.ready_hint.setText("Open an MRI or an existing result to start." if self.volume is None else
                                 "Check the model against the MRI slices." if self.head_model is not None else
                                 "Review the slices before building a 3D view.")
         self.sidebar_column.setVisible(self.volume is not None)
-        self.preview_stack.setCurrentWidget(self.slice_container if self.volume is not None else self.welcome)
-        batch_external = self.batch is not None and self.batch.external_active
-        self.mesh_view.set_detail_available(not busy and not batch_external)
-        self.start_button.setEnabled(not busy and not batch_external)
-        self.labels_button.setEnabled(self.volume is not None and not busy)
-        if self.volume is None:
-            self.functional_map = None
-        self.functional_panel.setVisible(self.technical)
-        self.functional_button.setEnabled(self.volume is not None and not busy)
-        self.functional_controls.setVisible(self.functional_map is not None)
-        self.functional_controls.setEnabled(not busy)
+        self.mesh_view.set_detail_available(not busy and not self.processing_blocked)
+        self.start_button.setEnabled(not busy and not self.processing_blocked)
         for control in (self.level, self.width, self.auto_button):
             control.setEnabled(self.volume is not None)
-        self.clear_button.setEnabled(self.overlay is not None and not busy)
         self.opacity.setEnabled(self.overlay is not None)
         self.overlay_title.setText("Overlay opacity" if self.overlay is not None else "Opacity · open a tissue overlay first")
-        self.existing_report_button.setEnabled(self.head_model is not None and self.head_model.report is not None and not busy)
         self.export_button.setEnabled(self.export_source is not None and not busy)
         self.open_files.setEnabled(not busy)
         self.update_demo_export()
         if self.inference is not None:
             self.inference.set_available(self.task is None and not self.timer.isActive()
-                                         and not self.batch.busy and not batch_external)
-        if self.batch is not None:
-            self.batch.set_available(self.task is None and not self.timer.isActive()
-                                     and not (self.inference is not None and self.inference.busy))
+                                         and not self.processing_blocked)
         if self.physician is not None:
             self.physician.refresh()
         if self.closing and not busy:
             QTimer.singleShot(0, self.close)
-
-    def choose_mri(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Open T1 MRI", str(Path.home()), "NIfTI images (*.nii *.nii.gz)")
-        if path:
-            self.load_mri(path)
-
-    def choose_model(self):
-        path = QFileDialog.getExistingDirectory(self, "Open a SimNIBS or exported model folder", str(Path.home()))
-        if path:
-            self.load_head_model(path)
-
-    def choose_e1_prediction(self):
-        directory = str(self.volume.path.parent) if self.volume is not None else str(Path.home())
-        mri, _ = QFileDialog.getOpenFileName(self, "Choose the MRI for this result", directory, "NIfTI images (*.nii *.nii.gz)")
-        if not mri:
-            return
-        prediction, _ = QFileDialog.getOpenFileName(self, "Choose its saved segmentation", str(Path(mri).parent), "NIfTI labels (*.nii *.nii.gz)")
-        if prediction:
-            self.load_e1_prediction(mri, prediction, assume_mm=self.e1_assume_mm.isChecked())
-
-    def load_e1_prediction(self, mri_path, prediction_path, assume_mm=False, show_3d=False):
-        if self.busy:
-            return
-        self.clear_model()
-        self.volume = None
-        self.clear_overlay()
-        for panel in self.panels:
-            panel.set_volume(None)
-        self.metadata.clear()
-        self.source.setText(Path(prediction_path).name)
-        self.feedback.setText("Opening MRI and prediction; extracting display surfaces…")
-        self.tabs.setCurrentIndex(0)
-        def loaded(model):
-            self.model_loaded(model)
-            if show_3d:
-                self.tabs.setCurrentIndex(2)
-                self.inference.status.setText("Inference complete. New prediction opened in 2D/3D.")
-                self.feedback.setText("New result created on this computer · " + self.feedback.text())
-        on_error = (lambda error: self.inference.status.setText("Inference complete; could not open the new result in 3D: " + error)) if show_3d else None
-        self.run_task(lambda: load_e1_model(mri_path, prediction_path, assume_mm=assume_mm), loaded,
-                      on_error=on_error, activity="Opening segmentation and building its 3D preview")
-
-    def inference_completed(self, job):
-        if self.closing:
-            return
-        if self.physician is not None:
-            self.physician.inference_completed(job)
-            return
-        self.e1_assume_mm.setChecked(job.assume_mm)
-        self.load_e1_prediction(job.mri, job.prediction, assume_mm=job.assume_mm, show_3d=True)
 
     def change_surface_detail(self, step, smoothing=None):
         if self.busy or self.head_model is None or self.head_model.kind != "e1":
@@ -891,20 +610,11 @@ class Window(LauncherWindow):
         self.clear_overlay()
         self.model_loaded(model)
 
-    def open_head_report(self):
-        if self.head_model is not None and self.head_model.report is not None:
-            self.open_path(self.head_model.report)
-
     def tab_changed(self, index):
-        if index == 2:
+        if self.tabs.widget(index) is self.mesh_view:
             self.mesh_view.ensure_renderer()
         if self.physician is not None:
             self.physician.refresh()
-
-    def load_ernie(self):
-        self.use_ernie()
-        if self.t1.text():
-            self.load_mri(self.t1.text())
 
     def clear_task_error(self):
         self.notifications.setCurrentWidget(self.ready_banner)
@@ -1062,7 +772,6 @@ class Window(LauncherWindow):
     def mri_loaded(self, volume):
         self.functional_map = None
         self.volume = volume
-        self.inference.mri.setText(str(volume.path))
         self.source.setText(volume.path.name)
         self.source.setToolTip(str(volume.path))
         spacing = " × ".join(f"{value:.2f}" for value in volume.source_spacing)
@@ -1082,68 +791,14 @@ class Window(LauncherWindow):
             self.refresh_slices()
 
     def refresh_slices(self):
-        functional_threshold = 0.
-        if self.functional_map is not None:
-            percent = self.functional_threshold.value()
-            functional_threshold = self.functional_map.peak * (percent / 100)
-            self.functional_threshold_label.setText(f"Min. magnitude: {functional_threshold:.3g} ({percent}% of peak)")
         for panel in self.panels:
             panel.level, panel.width = self.level.value(), self.width.value()
             panel.opacity = self.opacity.value() / 100
-            panel.functional_map = self.functional_map
-            panel.functional_threshold = functional_threshold
-            panel.functional_opacity = self.functional_opacity.value() / 100
+            self.set_map_display(panel)
             panel.refresh()
         self.mesh_view.indices = [next(panel.slider.value() for panel in self.panels if panel.axis == axis) for axis in range(3)]
         self.mesh_view.level, self.mesh_view.width = self.level.value(), self.width.value()
         self.mesh_view.update_planes()
-
-    def choose_functional_map(self):
-        if not self.functional_button.isEnabled():
-            return
-        path, _ = QFileDialog.getOpenFileName(
-            self, "Open a 3D functional map aligned to this T1", str(self.volume.path.parent),
-            "NIfTI images (*.nii *.nii.gz)")
-        if path:
-            self.load_functional_overlay(path)
-
-    def load_functional_overlay(self, path):
-        if self.volume is None or self.busy or not self.technical:
-            return
-        volume = self.volume
-
-        def loaded(functional_map):
-            self.functional_map = functional_map
-            self.functional_name.setText(functional_map.path.name)
-            self.functional_name.setToolTip(str(functional_map.path))
-            self.refresh_slices()
-            self.tabs.setCurrentIndex(0)
-            self.feedback.setText(
-                "Functional map loaded. Confirm the same scan and review alignment in all three views."
-                if functional_map.peak else "Functional map has no nonzero values on the display grid.")
-
-        self.run_task(lambda: load_functional_map(path, volume), loaded,
-                      error_title="Functional map could not be opened",
-                      recovery="Choose a processed 3D NIfTI exported on this exact T1 grid with explicit spatial units.",
-                      activity="Opening functional map")
-
-    def clear_functional_map(self):
-        self.functional_map = None
-        self.refresh_slices()
-        self.update_controls()
-
-    def choose_labels(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Open tissue labels for this MRI", str(self.volume.path.parent), "NIfTI labels (*.nii *.nii.gz)")
-        if path:
-            self.load_overlay(path)
-
-    def load_overlay(self, path):
-        if self.volume is None or self.busy:
-            return
-        self.clear_model()
-        self.clear_overlay()
-        self.feedback.setText("Aligning discrete tissue labels to the MRI grid…")
-        self.run_task(lambda: load_labels(path, self.volume), self.labels_loaded, activity="Aligning tissue labels to MRI")
 
     def labels_loaded(self, result):
         path, self.overlay, ids = result
@@ -1170,7 +825,7 @@ class Window(LauncherWindow):
         self.update_controls()
 
     def start_job(self):
-        if self.busy or (self.batch is not None and self.batch.external_active):
+        if self.busy or self.processing_blocked:
             return
         selected = Path(self.t1.text()).expanduser().resolve()
         source = self.volume.path if self.volume is not None else None
@@ -1215,18 +870,6 @@ class Window(LauncherWindow):
             self.feedback.setText("Image loading is finishing. Close again once it completes.")
             event.ignore()
             return
-        if self.batch is not None and self.batch.busy:
-            answer = QMessageBox.question(self, "Stop this CHARM batch?",
-                "Closing will stop this window's batch and its child processes. Partial outputs and logs remain.",
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
-            if answer == QMessageBox.StandardButton.Yes:
-                self.closing = True
-                if self.batch.busy:
-                    self.batch.cancel()
-                elif not self.busy:
-                    QTimer.singleShot(0, self.close)
-            event.ignore()
-            return
         if self.inference.busy:
             answer = QMessageBox.question(self, "Stop segmentation inference?",
                 "Closing will stop inference and its child workers. Partial files and logs will remain.",
@@ -1248,8 +891,6 @@ class Window(LauncherWindow):
             event.ignore()
             return
         if event.isAccepted():
-            if self.batch is not None:
-                self.batch.shutdown()
             if self.inference.runner is not None:
                 self.inference.runner.close()
             self.mesh_view.shutdown()
@@ -1257,23 +898,48 @@ class Window(LauncherWindow):
                 self.physician.progress_timer.stop()
 
 
-def open_startup_selection(window, args):
-    if "--model" in args:
-        window.load_head_model(args[args.index("--model") + 1])
-    elif "--ernie" in args:
-        window.load_ernie()
-    if "--batch" in args or "--batch-output" in args:
-        if "--batch-output" in args:
-            window.batch.output.setText(args[args.index("--batch-output") + 1])
-        window.tabs.setCurrentIndex(1)
-        window.processing_tabs.setCurrentIndex(1)
-        window.batch.monitor()
+class Window(WorkbenchWindow):
+    """Study viewer used by both the source launcher and installers."""
+
+    def __init__(self, store):
+        super().__init__(store)
+
+    def add_inference(self):
+        root = standard_root()
+        if root:
+            self.setup = with_standard_model(None, root)
+        else:
+            self.setup = self.store.setup() or self.local_physician_setup()
+        self.inference = StudyInference(self, self.setup or {})
+
+    def configure_workspace(self, header, layout):
+        if self.setup:
+            for key, field in (("charm", self.charm), ("charm_output", self.output)):
+                if key in self.setup:
+                    field.setText(self.setup[key])
+        self.notifications.setFixedHeight(80)
+        self.physician = PhysicianWorkspace(self, self.store, self.setup, header, layout)
+        if INSTALLED_VERSION and "--smoke-test" not in sys.argv:
+            menu = self.settings_menu(header)
+            self.updates = UpdateButton(self, menu, INSTALLED_VERSION)
+            header.insertWidget(header.count() - 1, self.updates)
+
+    def inference_completed(self, job):
+        if not self.closing:
+            self.physician.inference_completed(job)
+
+    def local_physician_setup(self):
+        local = StudyInference.read_local_defaults() or {}
+        keys = ("experiment", "models", "python", "output", "device", "tta")
+        setup = {key: local[key] for key in keys if key in local}
+        try:
+            self.validate_physician_setup(setup)
+        except (OSError, TypeError, ValueError):
+            return None
+        return setup
 
 
 def main():
-    for option in ("--model", "--batch-output"):
-        if option in sys.argv and sys.argv.index(option) + 1 >= len(sys.argv):
-            raise SystemExit(f"{option} needs a folder path")
     app = QApplication(sys.argv)
     app.setApplicationName("MRI Workbench")
     app.setOrganizationName("TMS HeadSeg")
@@ -1287,16 +953,13 @@ def main():
             QTimer.singleShot(2600, window.close)
             code = app.exec()
         sys.exit(code)
-    technical = any(flag in sys.argv for flag in ("--technical", "--model", "--ernie", "--batch", "--batch-output"))
     try:
         store = WorkspaceStore(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation))
-        window = Window(store, technical=technical)
+        window = Window(store)
     except STORE_ERRORS as error:
         QMessageBox.critical(None, "Workspace unavailable", str(error))
         sys.exit(1)
     window.show_fitted()
-    if technical:
-        open_startup_selection(window, sys.argv[1:])
     sys.exit(app.exec())
 
 
