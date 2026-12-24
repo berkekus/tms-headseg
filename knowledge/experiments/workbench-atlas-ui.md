@@ -184,3 +184,7 @@ On macOS, the 0.3.1 Qt downloader read the public Latest response using 0.3.0 as
 On 2026-12-24 the local guide resolved Aphasia to right parstriangularis and Depression to left rostralmiddlefrontal by hemisphere and DKT31 name. Missing or hidden parcels have no fallback. The guide centers the camera on the predicted region. Only manual picks enter review. Geometric comparisons remain specific to verified MNI152 templates.
 
 Region icons and surface colors use one palette. The English and Turkish legend explains unlabeled gray areas and the additional neutral regions in target mode. Checks covered a saved E5 result and both MNI152 atlases. All 164 application and 29 region tests passed.
+
+### Five examples in one list
+
+Speech production highlights left pars opercularis ([Lu et al., abstract](https://pubmed.ncbi.nlm.nih.gov/33792674/)). Motor function highlights left precentral gyrus ([Yousry et al., abstract](https://pubmed.ncbi.nlm.nih.gov/9055804/)). Sensory function highlights left postcentral gyrus ([finger stimulation fMRI, abstract](https://pubmed.ncbi.nlm.nih.gov/10841363/)). The left side is an illustrative UI choice. The studies do not validate individual functional localization from these whole parcels. A local check selected all five expected regions on E5 DKT31 and both MNI152 atlases.

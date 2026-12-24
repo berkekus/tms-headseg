@@ -42,6 +42,21 @@ STUDIES = (
           (("Fitzgerald 2009", "https://pubmed.ncbi.nlm.nih.gov/19145228/"),
            ("ROI definition", "https://pmc.ncbi.nlm.nih.gov/articles/PMC4571636/"),
            ("Cardenas 2022", "https://pubmed.ncbi.nlm.nih.gov/34767967/"))),
+    Study("Speech production", "Functional anatomy · Left hemisphere example",
+          "lh", {"DKT31": "parsopercularis", "DK40": "parsopercularis", "a2009s": "G_front_inf-Opercular"}, "Left pars opercularis",
+          "Lu et al. mapped interruptions of speech in several areas, including the pars opercularis and the lower precentral gyrus.",
+          "The highlighted region is one part of the speech network. Its outline cannot establish language dominance.",
+          (("Lu 2021", "https://pubmed.ncbi.nlm.nih.gov/33792674/"),)),
+    Study("Motor function", "Functional anatomy · Left hemisphere example",
+          "lh", {"DKT31": "precentral", "DK40": "precentral", "a2009s": "G_precentral"}, "Left precentral gyrus",
+          "Look just in front of the central sulcus. Yousry et al. described a knob-shaped landmark here associated with hand movement.",
+          "The entire gyrus is highlighted. The atlas cannot pinpoint the hand area.",
+          (("Yousry 1997", "https://pubmed.ncbi.nlm.nih.gov/9055804/"),)),
+    Study("Sensory function", "Functional anatomy · Left hemisphere example",
+          "lh", {"DKT31": "postcentral", "DK40": "postcentral", "a2009s": "G_postcentral"}, "Left postcentral gyrus",
+          "Look just behind the central sulcus. Functional MRI studies have mapped responses to finger stimulation along this gyrus and the sulcus.",
+          "The entire gyrus is highlighted. Individual finger representations cannot be distinguished here.",
+          (("PMID 10841363", "https://pubmed.ncbi.nlm.nih.gov/10841363/"),)),
 )
 
 
@@ -125,15 +140,13 @@ class StudyGuide:
             maps.addWidget(button)
             self.maps[atlas] = button
         self.step = label("1 / 3    Choose an example", "reviewStep")
-        row = QHBoxLayout()
-        layout.addLayout(row)
         self.buttons = []
         for i, study in enumerate(STUDIES):
             button = QPushButton(study.title)
             button.setCheckable(True)
             button.clicked.connect(lambda _, i=i: self.choose(i, locate=True))
             self.buttons.append(button)
-            row.addWidget(button)
+            layout.addWidget(button)
         self.cohort = label(style="subtitle")
         self.anatomy = label(style="pickedRegion")
         self.hint = label()
@@ -212,7 +225,7 @@ class StudyGuide:
             button.setEnabled(v.detail_available and item is not None and item.isEnabled())
             button.setChecked(loaded and atlas == name)
         anatomy = STUDIES[self.index].anatomy
-        if atlas == "a2009s" and STUDIES[self.index].side == "lh":
+        if atlas == "a2009s" and STUDIES[self.index].labels[atlas] == "G_front_middle":
             anatomy = "Left middle frontal gyrus (broader than DK40)"
         set_ui(self.anatomy, anatomy)
         loadable = (not loaded and v.regions_supported and (predicted or getattr(v.model, "kind", "") == "simnibs")

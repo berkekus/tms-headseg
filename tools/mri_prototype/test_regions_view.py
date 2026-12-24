@@ -304,6 +304,42 @@ class RegionViewTest(unittest.TestCase):
         self.assertNotEqual(previous, camera.GetPosition())
         self.assertGreater(camera.GetPosition()[0], camera.GetFocalPoint()[0])
 
+    def test_function_examples_focus_and_accept_manual_points(self):
+        from vtkmodules.vtkRenderingCore import vtkRenderer
+        from study_guide import DEMO_KEYS
+        examples = [
+            ("parsopercularis", "G_front_inf-Opercular", "Left pars opercularis"),
+            ("precentral", "G_precentral", "Left precentral gyrus"),
+            ("postcentral", "G_postcentral", "Left postcentral gyrus"),
+        ]
+        for atlas in ("DKT31", "DK40", "a2009s"):
+            for index, (name, detailed, caption) in enumerate(examples, start=2):
+                with self.subTest(atlas=atlas, region=name):
+                    v = MeshView()
+                    v.regions_supported = True
+                    v.renderer = vtkRenderer()
+                    surface = "predicted brain surface" if atlas == "DKT31" else "pial"
+                    regions = rg.CortexRegions(atlas, fake_regions().hemispheres, surface=surface)
+                    regions.hemispheres[0].names[1] = detailed if atlas == "a2009s" else name
+                    v.set_regions(regions)
+                    if atlas in DEMO_KEYS:
+                        v.review_key = DEMO_KEYS[atlas]
+                    v.inspector.setCurrentIndex(3)
+                    v.guide.buttons[index].click()
+                    self.assertEqual(v.selected_key, ("lh", 1))
+                    self.assertEqual(v.guide.anatomy.text(), caption)
+                    self.assertIn("pubmed.ncbi.nlm.nih.gov", v.guide.sources.text())
+                    self.assertLess(v.renderer.GetActiveCamera().GetPosition()[0], 0)
+                    point = regions.hemispheres[0].points[0]
+                    v.show_pick(point, caption, ("lh", 1))
+                    v.guide.compare(point, caption)
+                    v.guide.transfer.click()
+                    self.assertEqual(len(v.demo_entries), 1)
+                    self.assertEqual(v.demo_entries[0]["ras_mm"], point.tolist())
+                    self.assertEqual("reference_ras_mm" in v.demo_entries[0], atlas in DEMO_KEYS)
+                    v.pulse.stop()
+                    v.deleteLater()
+
     def test_dkt31_missing_or_hidden_region_never_selects_a_substitute(self):
         from vtkmodules.vtkRenderingCore import vtkRenderer
         v = self.view
