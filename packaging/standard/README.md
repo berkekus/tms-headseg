@@ -2,7 +2,7 @@
 
 Use a single native installer per computer. On Apple Silicon open the DMG and drag MRI Workbench Standard to Applications. On Windows x64 run the Setup EXE. The app contains the verified E5 fold 1 final checkpoint, plans, dataset and a private CPU Python runtime. No additional downloads are needed to run E5. Keep the entire app together.
 
-In the next build, the [language menu](../../tools/mri_prototype/README.md#language) beside **Open** switches between English and Turkish, including during study review.
+The [language menu](../../tools/mri_prototype/README.md#language) beside **Open** switches between English and Turkish, including during study review.
 
 Open a T1 NIfTI in millimetres and choose **Build 3D model**. Results go to user storage. The installer opens the study viewer directly. The [model test tool](../../tools/mri_prototype/README.md#physician-and-technical-team-workspaces) is available only from source. Standard resolves E5 relative to the installed app on each start, including after moving it. CHARM and E1 through E4 are separate. The older Trial viewer does not include E5.
 
@@ -14,7 +14,7 @@ Standard builds from 0.2.1 check the public GitHub Latest release three seconds 
 
 **Upgrading from 0.2.1 or 0.3.0** — These builds can show an update offer and then stall at 0% when GitHub redirects the download. Cancel the transfer, save your work and quit Workbench. Download the installer from [GitHub Releases](https://github.com/berkekus/tms-headseg/releases/latest) and install it manually. The redirect fix takes effect once a build containing it is installed.
 
-In builds with the redirect fix, choose **Update available → Download vX.Y.Z in Workbench**. Keep working while the installer downloads, or select **Cancel download**. Once verified, choose **Restart to update → Install and restart**. Finish active jobs first. The usual unsaved-study prompt still applies. Closing without selecting installation discards the download. A failed download can be retried. Release notes open in the browser.
+Starting with 0.3.1, choose **Update available → Download vX.Y.Z in Workbench**. Keep working while the installer downloads, or select **Cancel download**. Once verified, choose **Restart to update → Install and restart**. Finish active jobs first. The usual unsaved-study prompt still applies. Closing without selecting installation discards the download. A failed download can be retried. Release notes open in the browser.
 
 Users of 0.2.0 and internal test builds should install the latest package manually. On macOS, drag the app from the DMG into a writable Applications folder. The installer helper waits for exit, verifies the downloaded image again and checks the candidate bundle ID, version and code signature before swapping. It attempts to restore the previous bundle if the move or launch request fails. On Windows the per-user installer waits for Workbench to close and relaunches it in the same location. It does not reboot the PC. The user database and results live outside the installed app.
 
