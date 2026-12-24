@@ -197,8 +197,7 @@ class PhysicianWorkspace(QObject):
         self.back_button.setVisible(opened)
         w.tabs.tabBar().setVisible(opened)
         self.study_label.setText(f"{self.display_name()} · {source_name(self.source_path)}" if self.source_path else "")
-        if w.volume is None:
-            w.preview_stack.setCurrentWidget(self.home)
+        w.preview_stack.setCurrentWidget(w.slice_container if opened else self.home)
         for button in (self.open_button, self.studies_button, self.back_button, self.reconstruct_button, self.build_button):
             button.setEnabled(not w.busy)
         self.build_button.setVisible(not running and not viewing_3d and (not result_open or w.head_model.kind != "e1"))

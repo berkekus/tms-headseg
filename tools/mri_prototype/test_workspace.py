@@ -241,6 +241,7 @@ class WorkspaceTests(unittest.TestCase):
             self.wait_idle(window)
             self.assertEqual(choose.call_count, 1)
             self.assertEqual(flow.source_path, paths[0].resolve())
+            self.assertIs(window.preview_stack.currentWidget(), window.slice_container)
             with patch.object(flow, "output_directory", return_value=self.root), patch.object(window.inference, "start") as start:
                 flow.build_button.click()
             start.assert_called_once_with(paths[0].resolve(), self.root)
