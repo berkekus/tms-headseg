@@ -9,7 +9,7 @@ from localization import localize, set_ui, translate
 from PySide6.QtCore import QObject, QTimer, Qt
 from PySide6.QtWidgets import (
     QDialog, QFileDialog, QFrame, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem,
-    QMenu, QMessageBox, QPushButton, QToolButton, QVBoxLayout, QWidget,
+    QMenu, QMessageBox, QProgressBar, QPushButton, QToolButton, QVBoxLayout, QWidget,
 )
 
 from model import DEFAULT_SURFACE_STEP, DEFAULT_SURFACE_SMOOTHING, load_e1_model, load_model, load_predicted_regions
@@ -153,6 +153,24 @@ class PhysicianWorkspace(QObject):
         self.overlay_button.setCheckable(True)
         self.overlay_button.setChecked(True)
         window.inspection_sidebar.widget().layout().insertWidget(0, self.overlay_button)
+        self.progress_banner = QWidget()
+        self.progress_banner.setObjectName("activityBanner")
+        progress_layout = QVBoxLayout(self.progress_banner)
+        progress_layout.setContentsMargins(16, 10, 16, 10)
+        row = QHBoxLayout()
+        self.stage_label = QLabel()
+        self.elapsed_label = QLabel()
+        self.percent_label = QLabel()
+        self.percent_label.setObjectName("progressPercent")
+        row.addWidget(self.stage_label, 1)
+        row.addWidget(self.elapsed_label)
+        row.addSpacing(14)
+        row.addWidget(self.percent_label)
+        progress_layout.addLayout(row)
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setTextVisible(False)
+        progress_layout.addWidget(self.progress_bar)
+        window.notifications.addWidget(self.progress_banner)
         window.inference.notice.disconnect(window.show_notice)
         window.inference.notice.connect(self.inference_notice)
         self.progress_timer = QTimer(self)
@@ -181,7 +199,8 @@ class PhysicianWorkspace(QObject):
         opened = w.volume is not None
         w.header_subtitle.setVisible(not opened)
         self.step_label.setVisible(not viewing_3d)
-        w.notifications.setVisible(w.notifications.currentWidget() is not w.ready_banner or (opened and not viewing_3d))
+        w.notifications.setVisible(running or w.notifications.currentWidget() is not w.ready_banner
+                                   or (opened and not viewing_3d))
         w.update_feedback_visibility()
         stage = 1 if running else 2 if result_open else 1 if opened else 0
         steps = ("1  Open MRI", "2  Prepare", "3  Review")
@@ -214,8 +233,29 @@ class PhysicianWorkspace(QObject):
         self.export_action.setEnabled(w.export_source is not None)
         w.tabs.setTabEnabled(w.tabs.indexOf(w.mesh_view), result_open)
         if running:
-            set_ui(w.activity_label, "Building 3D model · " + w.inference.metrics)
-            w.notifications.setCurrentWidget(w.activity_banner)
+            self.refresh_progress()
+        elif w.notifications.currentWidget() is self.progress_banner:
+            w.notifications.setCurrentWidget(w.ready_banner)
+
+    def refresh_progress(self):
+        w = self.window
+        progress = w.inference.progress
+        predicting = progress is not None and progress["stage"] == "predicting"
+        self.percent_label.setVisible(predicting)
+        if predicting:
+            done, total = progress["done"], progress["total"]
+            self.progress_bar.setRange(0, total)
+            self.progress_bar.setValue(done)
+            percent = min(99, round(100 * done / total))
+            set_ui(self.percent_label, f"{percent}% complete")
+            stage = f"Segmenting MRI · {done} / {total} tiles"
+        else:
+            self.progress_bar.setRange(0, 0)
+            stage = "Saving result" if progress else "Preparing the model and MRI"
+        set_ui(self.stage_label, stage)
+        set_ui(self.elapsed_label, f"Elapsed: {w.inference.elapsed}")
+        set_ui(self.progress_bar, stage, "accessibleName")
+        w.notifications.setCurrentWidget(self.progress_banner)
 
     def allowed_path(self, path):
         path = Path(path).expanduser().resolve()

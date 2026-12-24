@@ -146,3 +146,7 @@ On macOS, 160 Workbench tests passed and the CHARM launcher suite had 20 passes 
 The study viewer opens without initializing the CHARM launcher. **Build 3D model** uses the configured segmentation model, which is E5 in Standard. Existing head models remain readable. Single-scan and batch CHARM execution belong to the source-only technical tool. Saved prediction metadata retains the model version.
 
 The 160 Workbench tests passed on macOS, including the technical launcher test with a stand-in process. With a synthetic T1 and the local E5 configuration, the Turkish button prepared a validated E5 prediction command. This check intercepted process startup and did not run inference.
+
+## Segmentation progress
+
+The study viewer displays elapsed time, completed tiles and a percentage during prediction. Preparation and saving have no measured fraction. Sequential E5 logs use a device line before the prediction bar. Replaying a local log through the offscreen viewer showed 37% for 10 of 27 tiles. The 161 Workbench tests passed, including language switching and cancellation. The recorded prediction itself stopped after 12 tiles. macOS reported a low-swap termination on this machine.

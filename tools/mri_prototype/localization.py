@@ -43,9 +43,6 @@ def _turkish(text):
         return TR[text]
     if text.endswith("...") and text[:-3] in TR:
         return TR[text[:-3]] + "..."
-    if text.startswith("Building 3D model · "):
-        title, _, detail = text.partition(" · ")
-        return TR[title] + " · " + _turkish(detail)
     if " &nbsp; › &nbsp; " in text:
         return " &nbsp; › &nbsp; ".join(_turkish(part) for part in text.split(" &nbsp; › &nbsp; "))
     if not text.strip() or not any(c.isalpha() for c in text):

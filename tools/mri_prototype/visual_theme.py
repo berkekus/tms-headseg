@@ -326,6 +326,7 @@ def stylesheet(dark=False):
         QSlider::handle:horizontal:disabled { background: #9baebb; }
         QProgressBar { border: 1px solid #d3dfe8; border-radius: 5px; background: #e7edf2; max-height: 16px; color: #334b61; text-align: center; font-size: 11px; }
         QProgressBar::chunk { background: #0f766e; border-radius: 4px; }
+        QWidget#activityBanner QLabel#progressPercent { font-weight: 700; font-size: 16px; }
         QWidget#activityBanner QProgressBar { max-height: 8px; }
         QScrollArea { border: 0; }
         QScrollBar:vertical { background: #e7edf2; width: 12px; border: 0; border-radius: 6px; }

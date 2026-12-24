@@ -126,7 +126,7 @@ TR = {
     '← Back to studies': '← Çalışmalara dön',
     'Back to studies': 'Çalışmalara dön',
     'Build 3D model': '3B model oluştur',
-    'Building 3D model': '3B model oluşturuluyor',
+    '{}% complete': '%{} tamamlandı',
     'This model supports {} only. Predictions are unvalidated.': 'Bu model yalnızca {} destekler. Tahminler doğrulanmamıştır.',
     '{} predicted regions · estimated sides, unvalidated.': '{} bölge tahmini · taraflar tahminidir ve doğrulanmamıştır.',
     'This model has no brain regions. Open a model with an atlas.': 'Bu modelde beyin bölgeleri yok. Atlas içeren bir model açın.',

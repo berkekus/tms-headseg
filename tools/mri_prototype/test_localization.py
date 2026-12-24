@@ -5,8 +5,9 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from pathlib import Path
 from types import SimpleNamespace
 import tempfile
+import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import nibabel as nib
 import numpy as np
@@ -109,6 +110,45 @@ class LanguageTests(unittest.TestCase):
         w.language_button.select("en")
         self.assertEqual(state(), before)
         self.assertIn("Source:", w.metadata.text())
+
+    def test_sequential_prediction_progress_and_cancel(self):
+        w = self.window()
+        flow, inference = w.physician, w.inference
+        w.language_button.select("tr")
+        runner = Mock(started_at=time.monotonic(), cancelled=False)
+        runner.poll.return_value = None
+        runner.read_output.side_effect = [
+            "perform_everything_on_device: False\n  0%| | 0/27 [00:00<?, ?it/s]",
+            "\r 37%|███▋| 10/27 [01:40<03:13, 11.40s/it]",
+            "\r100%|████| 27/27 [04:00<00:00, 9s/it]", ""]
+        inference.experiment = "E5"
+        inference.python = inference.model = str(self.root)
+        with patch("study_inference.InferenceRunner", return_value=runner):
+            inference.start(self.root / "test.nii", self.root)
+        self.addCleanup(inference.timer.stop)
+        self.assertTrue(flow.progress_banner.isVisible())
+        self.assertEqual(flow.progress_bar.maximum(), 0)
+        self.assertFalse(flow.percent_label.isVisible())
+        inference.tick()
+        flow.refresh()
+        self.assertEqual(flow.percent_label.text(), "%0 tamamlandı")
+        inference.tick()
+        flow.refresh()
+        self.assertEqual((flow.progress_bar.value(), flow.progress_bar.maximum()), (10, 27))
+        self.assertEqual(flow.stage_label.text(), "MR segmentasyonu · 10 / 27 parça")
+        self.assertEqual(flow.percent_label.text(), "%37 tamamlandı")
+        w.language_button.select("en")
+        self.assertEqual(flow.percent_label.text(), "37% complete")
+        inference.tick()
+        flow.refresh()
+        self.assertEqual(flow.stage_label.text(), "Saving result")
+        self.assertEqual(flow.progress_bar.maximum(), 0)
+        self.assertFalse(flow.percent_label.isVisible())
+        runner.cancelled = True
+        runner.poll.return_value = 1
+        inference.tick()
+        self.assertFalse(flow.progress_banner.isVisible())
+        self.assertIsNone(inference.progress)
 
     def test_atlas_search_and_notes_keep_canonical_data(self):
         w = self.window()

@@ -29,7 +29,10 @@ def clock_seconds(value):
 def prediction_progress(text):
     """Read only the prediction bar, excluding subsequent export/collection bars."""
     text = text[-65536:]
-    markers = list(re.finditer(r"^Predicting [^\r\n]+:", text, re.MULTILINE))
+    # Sequential nnU-Net (E5) prints only the device line before the tile bar.
+    markers = list(re.finditer(
+        r"^(?:Predicting [^\r\n]+:|perform_everything_on_device: (?:True|False)\b)",
+        text, re.MULTILINE))
     if not markers:
         return None
     lines = text[markers[-1].end():]

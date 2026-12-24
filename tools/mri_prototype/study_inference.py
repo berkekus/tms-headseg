@@ -13,7 +13,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtWidgets import QMessageBox
 
 from inference_runner import InferenceJob, InferenceRunner
-from time_estimates import duration, prediction_progress
+from time_estimates import prediction_progress
 
 
 PHYSICIAN_MODELS = ("E1", "E2", "E5")
@@ -32,6 +32,7 @@ class StudyInference(QObject):
         self.device = setup.get("device", "cpu")
         self.tta = setup.get("tta", False)
         self.runner = None
+        self.progress = None
         self.available = True
         self.timer = QTimer(self)
         self.timer.setInterval(250)
@@ -64,9 +65,14 @@ class StudyInference(QObject):
         self.runner = runner
         self.error = ""
         self.log_tail = ""
-        self.metrics = "Preparing the model and MRI"
+        self.progress = None
         self.timer.start()
         self.busy_changed.emit()
+
+    @property
+    def elapsed(self):
+        seconds = int(max(0, time.monotonic() - self.runner.started_at))
+        return f"{seconds // 60:02d}:{seconds % 60:02d}"
 
     def confirm_cancel(self):
         if self.busy and QMessageBox.question(self.parent(), translate("Stop segmentation inference?"),
@@ -92,15 +98,10 @@ class StudyInference(QObject):
             runner.close()
             code = -1
         if code is None:
-            elapsed = duration(max(0, time.monotonic() - runner.started_at))
-            progress = prediction_progress(self.log_tail)
-            stage = "Preparing the model and MRI"
-            if progress:
-                stage = ("Saving result" if progress["stage"] == "saving" else
-                         f"Segmenting MRI · {progress['done']} / {progress['total']} tiles")
-            self.metrics = f"Elapsed: {elapsed} · {stage}"
+            self.progress = prediction_progress(self.log_tail)
             return
         self.timer.stop()
+        self.progress = None
         runner.close()
         self.busy_changed.emit()
         if self.error or (not runner.cancelled and not runner.complete):
