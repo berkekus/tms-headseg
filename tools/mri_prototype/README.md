@@ -166,9 +166,13 @@ Select **3D view** to rotate with left drag, pan with Shift-drag, and zoom with 
 
 ### Study guide
 
-Open the MNI152 example in **3D view > Study guide**. Choose **DK40** or **a2009s**, then **Aphasia** or **Depression**. If the atlas is off, choosing an example loads DK40. The guide highlights the corresponding parcel. The a2009s depression example covers a broader middle frontal region, so the two atlases have different geometric references. Other models remain in reading mode. Use **How was this region chosen?** for sources.
+In **3D view > Study guide**, choose **Aphasia** or **Depression** on an E5 result with DKT31 labels. The guide loads the atlas if needed and focuses on the estimated right pars triangularis or left rostral middle frontal gyrus, respectively. Missing or hidden parcels are reported. Click inside the bright parcel to add your own point to Anatomy review. E5 has no geometric reference or distance comparison. The exercise is for anatomy review only.
 
-Click inside the bright region. The white dot is a manual preview. **Compare with example** optionally projects a gold ring over the in-label vertex nearest its mean. **Add to Anatomy review** adds only the manual point to the in-memory review and opens it immediately. The example label and straight-line distance to the geometric reference are included in JSON and PDF even if you skip the comparison. Choose **Show MRI** to check the point, add a note and press **Save point**. The reference is a geometric example without clinical validation. For unrestricted measurements start with **Anatomy review** directly. See the [Turkish worksheet](../../docs/Anatomik_Hedef_Arastirma_Rehberi.md).
+In **Brain regions**, list colors follow the surface palette. Gray indicates unlabeled areas in atlas mode. With target highlighting on, gray also covers regions outside the red M1 and orange approximate DLPFC groups.
+
+For a template exercise, open the MNI152 example. Choose **DK40** or **a2009s**, then **Aphasia** or **Depression**. If the atlas is off, choosing an example loads DK40. The guide highlights the corresponding parcel. The a2009s depression example covers a broader middle frontal region, so the two atlases have different geometric references. Other models remain in reading mode. Use **How was this region chosen?** for sources.
+
+On MNI152, click inside the bright region. The white dot is a manual preview. **Compare with example** optionally projects a gold ring over the in-label vertex nearest its mean. **Add to Anatomy review** adds only the manual point to the in-memory review and opens it immediately. The example label and straight-line distance to the geometric reference are included in JSON and PDF even if you skip the comparison. Choose **Show MRI** to check the point, add a note and press **Save point**. The reference is a geometric example without clinical validation. For unrestricted measurements start with **Anatomy review** directly. See the [Turkish worksheet](../../docs/Anatomik_Hedef_Arastirma_Rehberi.md).
 
 ### Anatomy review
 

@@ -2,6 +2,7 @@
 
 ## 2026-12-24
 
+- Tested the local [E5 study guide and colors](experiments/workbench-atlas-ui.md#e5-study-guide-and-colors) with DKT31, shared region colors and bilingual gray-area explanations.
 - Published [Standard 0.3.1](experiments/workbench-atlas-ui.md#standard-031-download-hotfix) to fix stalled GitHub redirects. Earlier builds require a manual upgrade.
 
 - Published [Standard 0.3.0](experiments/workbench-atlas-ui.md#standard-030-publication) for Apple Silicon and Windows x64. Verified the public update offer with 0.2.1.

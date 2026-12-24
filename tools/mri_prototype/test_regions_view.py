@@ -258,6 +258,91 @@ class RegionViewTest(unittest.TestCase):
             np.testing.assert_allclose(slice_marker(vol.data.shape, point, axis), expected)
         self.assertIsNone(display_voxel(vol, [100, 0, 0]))
 
+    def test_dkt31_guide_loads_and_follows_each_side_without_a_reference(self):
+        from vtkmodules.vtkRenderingCore import vtkRenderer
+        from study_guide import supports_guide, supports_template
+        v = self.view
+        v.predicted_atlas = "DKT31"
+        v.region_atlas.setItemData(1, "DKT31")
+        v.inspector.setCurrentIndex(3)
+        requested = []
+        v.regions_requested.connect(requested.append)
+        v.guide.buttons[1].click()
+        self.assertEqual(requested, ["DKT31"])
+        regions = rg.CortexRegions("DKT31", fake_regions().hemispheres, surface="predicted brain surface")
+        for h in regions.hemispheres:
+            h.names = ["unknown", "parstriangularis", "rostralmiddlefrontal"]
+            h.points += [110., 90., 63.]
+        v.renderer = vtkRenderer()
+        camera = v.renderer.GetActiveCamera()
+        previous = camera.GetPosition()
+        v.set_regions(regions)
+        v.guide.atlas_loaded()
+        self.assertTrue(supports_guide(v))
+        self.assertFalse(supports_template(v))
+        self.assertEqual(v.selected_key, ("lh", 2))
+        np.testing.assert_allclose(camera.GetFocalPoint(), v.region_mean(("lh", 2)))
+        self.assertLess(camera.GetPosition()[0], camera.GetFocalPoint()[0])
+        v.guide.buttons[0].click()
+        self.assertEqual(v.selected_key, ("rh", 1))
+        self.assertGreater(camera.GetPosition()[0], camera.GetFocalPoint()[0])
+        self.assertIsNone(v.guide.point)
+        self.assertEqual(v.demo_entries, [])
+        point = regions.hemispheres[1].points[0]
+        v.show_pick(point, "Right pars triangularis", ("rh", 1))
+        v.guide.compare(point, "Right pars triangularis")
+        self.assertTrue(v.guide.reveal.isHidden())
+        v.guide.transfer.click()
+        self.assertEqual(len(v.demo_entries), 1)
+        self.assertEqual(v.demo_entries[0]["source"], "E5_prediction")
+        self.assertEqual(v.demo_entries[0]["ras_mm"], point.tolist())
+        self.assertNotIn("reference_ras_mm", v.demo_entries[0])
+        v.inspector.setCurrentIndex(3)
+        v.guide.buttons[1].click()
+        v.inspector.setCurrentIndex(2)
+        self.assertEqual(len(v.demo_entries), 1)
+        self.assertNotEqual(previous, camera.GetPosition())
+        self.assertGreater(camera.GetPosition()[0], camera.GetFocalPoint()[0])
+
+    def test_dkt31_missing_or_hidden_region_never_selects_a_substitute(self):
+        from vtkmodules.vtkRenderingCore import vtkRenderer
+        v = self.view
+        regions = rg.CortexRegions("DKT31", fake_regions().hemispheres, surface="predicted brain surface")
+        regions.hemispheres[1].names = ["unknown", "parstriangularis", "cuneus"]
+        v.set_regions(regions)
+        v.renderer = vtkRenderer()
+        v.inspector.setCurrentIndex(3)
+        v.set_hidden({("rh", 1)})
+        v.guide.buttons[0].click()
+        self.assertIn("hidden", v.guide.hint.text())
+        self.assertIsNone(v.selected_key)
+        v.guide.buttons[1].click()
+        self.assertFalse(v.guide.start.isEnabled())
+        self.assertIn("missing", v.guide.hint.text())
+        self.assertIsNone(v.selected_key)
+        self.assertIn("No cortical region label", v.region_at([40., 0., 10.]))
+
+    def test_region_swatches_follow_palette_and_restore(self):
+        v = self.view
+        regions = rg.CortexRegions("DKT31", fake_regions().hemispheres, surface="predicted brain surface")
+        regions.hemispheres[0].names = ["unknown", "precentral", "rostralmiddlefrontal"]
+        v.set_regions(regions)
+        def rgb(key):
+            return v.region_items[key].icon().pixmap(14, 14).toImage().pixelColor(5, 5).getRgb()[:3]
+        original = {k: rgb(k) for k in v.region_items}
+        v.set_hidden({("rh", 2)})
+        v.region_targets.setChecked(True)
+        self.assertEqual(rgb(("lh", 1)), rg.TARGET_COLORS["Motor cortex (M1)"])
+        self.assertEqual(rgb(("lh", 2)), rg.TARGET_COLORS["DLPFC (approx.)"])
+        self.assertEqual(rgb(("rh", 2)), rg.UNLABELED_COLOR)
+        self.assertIn("other regions", v.color_legend.text())
+        self.assertEqual(v.hidden_regions, {("rh", 2)})
+        v.region_targets.setChecked(False)
+        self.assertEqual({k: rgb(k) for k in v.region_items}, original)
+        self.assertIn("without a cortical region label", v.color_legend.text())
+        v.set_regions(None)
+        self.assertTrue(v.color_legend.isHidden())
+
     def test_studies_require_matching_template_and_preserve_review(self):
         v = self.view
         regions = fake_regions()

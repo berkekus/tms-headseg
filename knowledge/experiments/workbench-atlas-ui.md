@@ -178,3 +178,9 @@ The 0.3.0 publication check verified the offer and signatures but missed the tra
 [Build 51646043920](https://github.com/berkekus/tms-headseg/actions/runs/51646043920) passed the Apple Silicon and Windows x64 installer checks at 66aaed9. The local 161-test Workbench suite passed. [Standard 0.3.1](https://github.com/berkekus/tms-headseg/releases/tag/workbench-standard-v0.3.1) was published as Latest with both update signatures and checksums. Install 0.3.1 manually from 0.2.1 or 0.3.0 because the affected updater runs in the installed version.
 
 On macOS, the 0.3.1 Qt downloader read the public Latest response using 0.3.0 as the comparison version. It followed both live redirects, completed the DMG (736,529,408 bytes) and EXE (764,057,891 bytes) transfers, and verified both against their signed digests. This check did not install either package or run the downloader on Windows.
+
+## E5 study guide and colors
+
+On 2026-12-24 the local guide resolved Aphasia to right parstriangularis and Depression to left rostralmiddlefrontal by hemisphere and DKT31 name. Missing or hidden parcels have no fallback. The guide centers the camera on the predicted region. Only manual picks enter review. Geometric comparisons remain specific to verified MNI152 templates.
+
+Region icons and surface colors use one palette. The English and Turkish legend explains unlabeled gray areas and the additional neutral regions in target mode. Checks covered a saved E5 result and both MNI152 atlases. All 164 application and 29 region tests passed.

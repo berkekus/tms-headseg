@@ -23,9 +23,9 @@ sources:
 
 # Current State
 
-## Template study guide - 2026-12-16
+## Study guide - 2026-12-24
 
-The [study guide](references/anatomical-localization-studies.md) offers two provisional reading examples. The [MNI152 exercise](experiments/workbench-atlas-ui.md) compares manual picks with atlas-specific geometric references on DK40 and a2009s. Physician views retain confirmed reviews and notes separately for each atlas. No indication or clinical target is approved.
+The [study guide](references/anatomical-localization-studies.md) offers two provisional reading examples. The local E5 guide uses predicted DKT31 parcels and accepts manual points only. The [MNI152 exercise](experiments/workbench-atlas-ui.md) compares manual picks with atlas-specific geometric references on DK40 and a2009s. Physician views retain confirmed reviews and notes separately for each atlas. No indication or clinical target is approved.
 
 ## Workbench atlas review — 2026-12-15
 

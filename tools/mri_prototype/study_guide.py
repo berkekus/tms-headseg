@@ -1,4 +1,4 @@
-"""Reading and localization exercises on the bundled-workflow MNI152 example."""
+"""Anatomy exercises on predicted DKT31 regions and the MNI152 example."""
 from dataclasses import dataclass
 from math import dist
 
@@ -29,14 +29,14 @@ class Study:
 
 STUDIES = (
     Study("Aphasia", "Chronic nonfluent aphasia after left hemisphere stroke",
-          "rh", {"DK40": "parstriangularis", "a2009s": "G_front_inf-Triangul"}, "Right pars triangularis",
+          "rh", {"DKT31": "parstriangularis", "DK40": "parstriangularis", "a2009s": "G_front_inf-Triangul"}, "Right pars triangularis",
           "Low et al. used each participant's T1 MRI. Look for the wedge between the anterior and ascending branches of the lateral fissure.",
           "This example has no stroke lesion. One trial found a difference at 15 weeks with language therapy. NORTHSTAR-CA found no added effect in the chronic group at 30 days.",
           (("Low 2025", "https://pmc.ncbi.nlm.nih.gov/articles/PMC11863782/"),
            ("Naeser 2011", "https://pubmed.ncbi.nlm.nih.gov/21864891/"),
            ("NORTHSTAR-CA", "https://pubmed.ncbi.nlm.nih.gov/35337223/"))),
     Study("Depression", "Treatment-resistant major depression",
-          "lh", {"DK40": "rostralmiddlefrontal", "a2009s": "G_front_middle"}, "Left rostral middle frontal gyrus",
+          "lh", {"DKT31": "rostralmiddlefrontal", "DK40": "rostralmiddlefrontal", "a2009s": "G_front_middle"}, "Left rostral middle frontal gyrus",
           "Fitzgerald et al. studied the left DLPFC near the BA 9/46 junction. Inspect the middle frontal gyrus on the left lateral surface.",
           "The atlas gives a broad anatomical proxy. It cannot identify the BA 9/46 border or a person's connectivity. The example does not reproduce the trial site.",
           (("Fitzgerald 2009", "https://pubmed.ncbi.nlm.nih.gov/19145228/"),
@@ -45,10 +45,30 @@ STUDIES = (
 )
 
 
-def supports_guide(view):
+def supports_template(view):
     regions = view.regions
     return (regions is not None and regions.surface == "pial"
             and regions.atlas in DEMO_KEYS and view.review_key == DEMO_KEYS[regions.atlas])
+
+
+def predicted_guide(view):
+    if view.regions is not None:
+        return view.regions.atlas == "DKT31" and view.regions.surface == "predicted brain surface"
+    return view.regions_supported and getattr(view, "predicted_atlas", None) == "DKT31"
+
+
+def supports_guide(view):
+    return view.regions is not None and (supports_template(view) or predicted_guide(view))
+
+
+def study_key(regions, study):
+    """Resolve by anatomical name on the requested side, never by atlas index."""
+    for hemi in regions.hemispheres:
+        if hemi.name == study.side:
+            name = study.labels.get(regions.atlas)
+            if name in hemi.names:
+                return hemi.name, hemi.names.index(name)
+    return None
 
 
 def example_vertex(regions, study):
@@ -67,7 +87,7 @@ def example_vertex(regions, study):
 def add_study_reference(entry, view, title):
     """Derive the comparison from the verified surface even when reopening a saved point."""
     study = next((s for s in STUDIES if s.title == title), None)
-    if study is None or entry["method"] != "surface_click" or not supports_guide(view):
+    if study is None or entry["method"] != "surface_click" or not supports_template(view):
         raise ValueError("The study example does not match this model.")
     key, index, point = example_vertex(view.regions, study)
     if key != (entry["hemisphere"], entry["label_index"]):
@@ -138,7 +158,7 @@ class StudyGuide:
         self.sources = label()
         self.sources.setTextFormat(Qt.TextFormat.RichText)
         self.sources.setOpenExternalLinks(True)
-        label("Template exercise only. No patient recommendation or treatment coordinates.", "subtitle")
+        self.scope = label(style="subtitle")
         layout.addStretch()
         self.show_background(False)
         self.choose(0)
@@ -156,7 +176,6 @@ class StudyGuide:
             button.setChecked(index == i)
         set_ui(self.cohort, study.cohort)
         set_ui(self.method, study.method)
-        set_ui(self.limit, study.limit)
         set_ui(self.sources, " &nbsp; ".join(f'<a href="{url}">{name}</a>' for name, url in study.papers))
         self.refresh()
         if locate and self.start.isEnabled():
@@ -180,7 +199,12 @@ class StudyGuide:
     def refresh(self):
         v = self.view
         loaded = v.regions is not None
+        predicted = predicted_guide(v)
         ready = supports_guide(v)
+        set_ui(self.scope, "DKT31 · Regions and sides are estimated. For anatomy review only, not treatment planning."
+               if predicted else "Template exercise only. No patient recommendation or treatment coordinates.")
+        set_ui(self.limit, "This example uses predicted anatomy. It does not identify a lesion or a treatment site."
+               if predicted and self.index == 0 else STUDIES[self.index].limit)
         atlas = v.regions.atlas if loaded else "DK40"
         for name, button in self.maps.items():
             item = v.region_atlas.model().item(v.region_atlas.findData(name))
@@ -191,24 +215,32 @@ class StudyGuide:
         if atlas == "a2009s" and STUDIES[self.index].side == "lh":
             anatomy = "Left middle frontal gyrus (broader than DK40)"
         set_ui(self.anatomy, anatomy)
-        loadable = (not loaded and v.regions_supported and getattr(v.model, "kind", "") == "simnibs"
+        loadable = (not loaded and v.regions_supported and (predicted or getattr(v.model, "kind", "") == "simnibs")
                     and v.region_atlas.model().item(1).isEnabled())
+        requested = study_key(v.regions, STUDIES[self.index]) if ready else None
+        missing = ready and requested not in v.region_items
         marked = self.manual is not None
         inside = marked and v.selected_key == self.key and self.key is not None
         for button in self.buttons:
             button.setEnabled(v.detail_available)
         self.start.setVisible(self.key is None and (ready or loadable))
-        self.start.setEnabled(v.detail_available and (ready or loadable))
+        self.start.setEnabled(v.detail_available and (ready or loadable) and not missing)
         self.transfer.setVisible(inside)
         self.transfer.setEnabled(inside and v.detail_available and len(v.demo_entries) < 1000)
-        self.reveal.setVisible(inside and self.ring is None)
+        self.reveal.setVisible(inside and not predicted and self.ring is None)
         self.reveal.setEnabled(v.detail_available)
         self.result.setVisible(self.ring is not None)
         step = "1 / 3    Choose an example"
         if not v.detail_available:
             text = "Loading the map..." if self.loading else "Waiting for the current task to finish."
+        elif missing:
+            step = "Region unavailable"
+            text = "This region is missing from the current surface. Choose another example."
+        elif ready and requested in v.hidden_regions:
+            text = "This region is hidden. Tick its name in Brain regions and try again."
         elif not ready and not loadable:
-            text = "Reading mode. Open the MNI152 example with DK40 or a2009s for the exercise."
+            step = "Reading mode"
+            text = "Reading mode. Open a DKT31 prediction or the MNI152 example with DK40 or a2009s."
         elif self.key is None:
             text = ("Find the region studied in the paper, then mark a point to inspect on MRI. "
                     "The study does not identify one best point.")
@@ -257,7 +289,11 @@ class StudyGuide:
             return
         self.reset()
         study = STUDIES[self.index]
-        key, _, point = example_vertex(v.regions, study)
+        key = study_key(v.regions, study)
+        if key not in v.region_items:
+            self.refresh()
+            return
+        point = None if predicted_guide(v) else example_vertex(v.regions, study)[2]
         if key in v.hidden_regions:
             set_ui(self.hint, "This region is hidden. Tick its name in Brain regions and try again.")
             return
@@ -268,8 +304,12 @@ class StudyGuide:
         self.camera.DeepCopy(camera)
         camera.SetParallelProjection(False)
         camera.SetViewAngle(30)
-        camera.SetFocalPoint(0, 0, 15)
-        camera.SetPosition(420 if study.side == "rh" else -420, 0, 15)
+        v.flight.stop()
+        # Patient scans may have an arbitrary world origin. Center the lateral
+        # view on the parcel without creating a predicted reference point.
+        center = v.region_mean(key) if predicted_guide(v) else np.array([0., 0., 15.])
+        camera.SetFocalPoint(*center)
+        camera.SetPosition(*(center + [420 if study.side == "rh" else -420, 0, 0]))
         camera.SetViewUp(0, 0, 1)
         v.renderer.ResetCameraClippingRange()
         v.renderer.UpdateLightsGeometryToFollowCamera()
@@ -293,7 +333,7 @@ class StudyGuide:
         self.camera = None
         v.demo_toggle.setChecked(True)
         v.show_pick(point, name, key)
-        v.confirm_region(study_example=STUDIES[self.index].title)
+        v.confirm_region(study_example=STUDIES[self.index].title if supports_template(v) else None)
 
     def show_example(self):
         if self.point is None or self.ring is not None:

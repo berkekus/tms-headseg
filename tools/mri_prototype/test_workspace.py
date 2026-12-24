@@ -148,8 +148,11 @@ class WorkspaceTests(unittest.TestCase):
             flow.source_loaded(flow.load_source(mri))
             flow.inference_completed(SimpleNamespace(mri=mri, prediction=prediction, assume_mm=False))
             self.wait_idle(window)
-            window.change_regions("DKT31")
+            view = window.mesh_view
+            view.inspector.setCurrentIndex(3)
+            view.guide.buttons[0].click()
             self.wait_idle(window)
+            self.assertFalse(view.guide.loading)
             self.assertEqual(flow.view_state()["atlas"], "DKT31")
             with patch.object(QInputDialog, "getText", return_value=("Cortex", True)):
                 flow.save_button.click()

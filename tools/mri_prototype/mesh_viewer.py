@@ -1135,6 +1135,11 @@ class MeshView(QWidget):
         self.region_hint.setObjectName("subtitle")
         self.region_hint.setWordWrap(True)
         layout.addWidget(self.region_hint)
+        layout.addWidget(self.region_targets)
+        self.color_legend = QLabel()
+        self.color_legend.setObjectName("subtitle")
+        self.color_legend.setWordWrap(True)
+        layout.addWidget(self.color_legend)
         self.region_picked_label = QLabel("Click the cortex to name a region.")
         self.region_picked_label.setTextFormat(Qt.TextFormat.PlainText)
         self.region_picked_label.setWordWrap(True)
@@ -1180,7 +1185,6 @@ class MeshView(QWidget):
         self.dim.toggled.connect(self.update_dimming)
         self.dimmed = []
         layout.addWidget(self.dim)
-        layout.addWidget(self.region_targets)
         buttons = QHBoxLayout()
         self.region_buttons = []
         for text, visible in (("Show all regions", True), ("Hide all regions", False)):
@@ -1200,7 +1204,7 @@ class MeshView(QWidget):
         shown = supported and self.regions is not None
         self.region_atlas.setEnabled(supported and self.detail_available)
         self.sync_choices()
-        for widget in (self.region_targets, self.region_search, self.region_picked_label,
+        for widget in (self.region_targets, self.color_legend, self.region_search, self.region_picked_label,
                        self.side, self.dim, self.focus_button, self.isolate_button,
                        self.region_list, *self.region_buttons):
             widget.setVisible(shown)
@@ -1379,9 +1383,9 @@ class MeshView(QWidget):
         else:
             from scipy.spatial import cKDTree
             by_name = {hemi.name: hemi for hemi in regions.hemispheres}
-            for hemi_name, label, name, color in regions.regions():
+            for hemi_name, label, name, _ in regions.regions():
                 title = region_title(regions, by_name[hemi_name], label)
-                item = QListWidgetItem(color_icon(color), title)
+                item = QListWidgetItem(title)
                 item.setToolTip(name)
                 self.region_items[hemi_name, label] = item
                 item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
@@ -1412,6 +1416,15 @@ class MeshView(QWidget):
 
     def refresh_regions(self, geometry=None):
         self.update_demo()
+        if self.regions is not None:
+            highlighted = self.region_targets.isChecked()
+            set_ui(self.color_legend,
+                   "Red: M1 · Orange: approximate DLPFC. Gray includes other regions and unlabeled areas."
+                   if highlighted else "Gray indicates surface areas without a cortical region label.")
+            palettes = {h.name: self.regions.palette(h, highlighted) for h in self.regions.hemispheres}
+            with QSignalBlocker(self.region_list):
+                for (side, label), item in self.region_items.items():
+                    item.setIcon(color_icon(palettes[side][label]))
         if self.renderer is not None:
             self.build_region_actors(geometry)
             self.render()
@@ -1517,6 +1530,8 @@ class MeshView(QWidget):
         _, hemi, index = best
         label = int(hemi.labels[index])
         if label == module.UNKNOWN:
+            if self.regions.surface != "pial":
+                return None, f"{module.HEMISPHERE_NAMES[hemi.name]} · No cortical region label"
             return None, f"{module.HEMISPHERE_NAMES[hemi.name]} medial wall · not cortex"
         if not include_hidden and (hemi.name, label) in self.hidden_regions:
             return None

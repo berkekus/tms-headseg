@@ -80,19 +80,18 @@ class CortexRegions:
                 return target
         return None
 
+    def palette(self, hemi, highlight_targets=False):
+        """One RGB lookup table for the surface and the region list."""
+        if not highlight_targets:
+            return hemi.colors
+        return np.array([TARGET_COLORS.get(self.target_of(hemi, i), UNLABELED_COLOR)
+                         for i in range(len(hemi.names))], dtype=np.uint8)
+
     def vertex_colors(self, hemi, highlight_targets=False):
-        """Per-vertex RGB: atlas colors, or the two TMS target groups on a neutral cortex."""
         colors = np.empty((len(hemi.labels), 3), np.uint8)
         known = hemi.labels != UNKNOWN
         colors[~known] = UNLABELED_COLOR
-        if not highlight_targets:
-            colors[known] = hemi.colors[hemi.labels[known]]
-            return colors
-        colors[known] = UNLABELED_COLOR
-        for label in np.unique(hemi.labels[known]):
-            target = self.target_of(hemi, int(label))
-            if target:
-                colors[hemi.labels == label] = TARGET_COLORS[target]
+        colors[known] = self.palette(hemi, highlight_targets)[hemi.labels[known]]
         return colors
 
 
