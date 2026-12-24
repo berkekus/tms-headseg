@@ -47,7 +47,11 @@ class LanguageTests(unittest.TestCase):
     def test_language_menu_precedes_open_persists_and_switches_back(self):
         w = self.window()
         self.assertLess(w.language_button.geometry().right(), w.open_files.geometry().left())
-        w.language_button.menu().actions()[1].trigger()
+        actions = w.language_button.menu().actions()
+        self.assertFalse(any(action.isCheckable() for action in actions))
+        actions[1].trigger()
+        self.assertEqual(w.language_button.text(), "Türkçe")
+        self.assertFalse(any(action.isCheckable() for action in actions))
         self.assertEqual(w.open_files.text(), "Aç")
         self.assertEqual(w.export_files.text(), "Dışa aktar")
         self.assertEqual(w.display.theme.text(), "Koyu mod")

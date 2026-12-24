@@ -5,7 +5,7 @@ import re
 import sys
 
 from PySide6.QtCore import QLibraryInfo, QSettings, QSignalBlocker, QTranslator, Qt
-from PySide6.QtGui import QAction, QActionGroup
+from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QAbstractButton, QApplication, QComboBox, QGroupBox, QLabel, QLineEdit, QListWidget,
     QMenu, QPlainTextEdit, QProgressBar, QTabWidget, QToolButton, QWidget,
@@ -160,7 +160,6 @@ def localize(root):
             continue
         if isinstance(widget, LanguageButton):
             widget.setText("Türkçe" if language() == "tr" else "English")
-            widget.menu().actions()[int(language() == "tr")].setChecked(True)
         elif isinstance(widget, (QLabel, QAbstractButton)):
             _refresh(widget, "text")
         elif isinstance(widget, (QLineEdit, QPlainTextEdit)):
@@ -215,12 +214,8 @@ class LanguageButton(QToolButton):
         menu = QMenu(self)
         menu.setObjectName("settingsMenu")
         self.setMenu(menu)
-        group = QActionGroup(self)
         for code, name in (("en", "English"), ("tr", "Türkçe")):
             action = menu.addAction(name)
-            group.addAction(action)
-            action.setCheckable(True)
-            action.setChecked(code == language())
             action.triggered.connect(lambda checked, value=code: self.select(value))
         self.setText("Türkçe" if language() == "tr" else "English")
 
