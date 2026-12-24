@@ -43,13 +43,13 @@ class RegionViewTest(unittest.TestCase):
     def test_support_depends_on_model_kind_cortex_and_atlas(self):
         self.view.update_region_support(SimpleNamespace(kind="e1", directory=Path(".")))
         self.assertFalse(self.view.region_atlas.isEnabled())
-        self.assertIn("AI segmentations", self.view.region_hint.text())
+        self.assertIn("no brain regions", self.view.region_hint.text())
         with tempfile.TemporaryDirectory() as tmp:
             surfaces = Path(tmp) / "surfaces"
             surfaces.mkdir()
             model = SimpleNamespace(kind="simnibs", directory=Path(tmp))
             self.view.update_region_support(model)
-            self.assertIn("no charm cortical surfaces", self.view.region_hint.text())
+            self.assertIn("no cortical surfaces", self.view.region_hint.text())
             for hemi in rg.HEMISPHERES:
                 (surfaces / f"{hemi}.pial.gii").touch()
                 (surfaces / f"{hemi}.sphere.reg.gii").touch()

@@ -1,10 +1,10 @@
-"""Physician workflow over the existing MRI, inference, CHARM and 3D components."""
+"""Physician workflow over the existing MRI, inference and 3D components."""
 
 from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 
-from localization import localize, set_ui, source_text, translate
+from localization import localize, set_ui, translate
 
 from PySide6.QtCore import QObject, QTimer, Qt
 from PySide6.QtWidgets import (
@@ -72,12 +72,7 @@ class PhysicianWorkspace(QObject):
         self.study_label.setTextFormat(Qt.TextFormat.PlainText)
         self.study_label.setWordWrap(True)
         bar.addWidget(self.study_label, 1)
-        self.reconstruct_button = self.button("Create detailed head model…", self.create_head_model)
-        self.build_button = self.button("Build 3D view", self.build, primary=True)
-        experiment = window.inference.experiment
-        set_ui(self.build_button, f"Build from the open T1 MRI using {experiment}.", "toolTip")
-        if experiment == "E5":
-            set_ui(self.build_button, "Build 3D view · E5")
+        self.build_button = self.button("Build 3D model", self.build, primary=True)
         self.stop_button = self.button("Stop preparation", self.stop)
         self.review_button = self.button("View in 3D", lambda: window.tabs.setCurrentWidget(window.mesh_view), primary=True)
         self.window.mesh_view.save_point_button.setToolTip(
@@ -95,12 +90,11 @@ class PhysicianWorkspace(QObject):
         self.views_menu.aboutToShow.connect(self.fill_views_menu)
         tools_menu.addSeparator()
         self.report_action = tools_menu.addAction("Open result report", self.open_report)
-        self.mesh_action = tools_menu.addAction("Open mesh in Gmsh", self.open_mesh)
         self.export_action = window.export_button
         self.export_action.triggered.disconnect()
         self.export_action.triggered.connect(self.export_model)
         tools_menu.addAction("Open result folder", self.open_result_folder)
-        for widget in (self.reconstruct_button, self.build_button, self.review_button, self.stop_button,
+        for widget in (self.build_button, self.review_button, self.stop_button,
                        self.save_button, self.result_tools):
             bar.addWidget(widget)
         layout.insertWidget(2, self.study_bar)
@@ -183,7 +177,7 @@ class PhysicianWorkspace(QObject):
         w = self.window
         result_open = w.head_model is not None and self.result_id is not None
         viewing_3d = result_open and w.tabs.currentWidget() is w.mesh_view
-        running = w.inference.busy or w.timer.isActive()
+        running = w.inference.busy
         opened = w.volume is not None
         w.header_subtitle.setVisible(not opened)
         self.step_label.setVisible(not viewing_3d)
@@ -200,20 +194,14 @@ class PhysicianWorkspace(QObject):
         w.tabs.tabBar().setVisible(opened)
         set_ui(self.study_label, f"{self.display_name()} · {source_name(self.source_path)}" if self.source_path else "")
         w.preview_stack.setCurrentWidget(w.slice_container if opened else self.home)
-        for button in (self.open_button, self.studies_button, self.back_button, self.reconstruct_button, self.build_button):
+        for button in (self.open_button, self.studies_button, self.back_button, self.build_button):
             button.setEnabled(not w.busy)
         self.build_button.setVisible(not running and not viewing_3d and (not result_open or w.head_model.kind != "e1"))
-        self.reconstruct_button.setVisible(not running and not viewing_3d)
-        reasons = []
-        if opened and not running and not viewing_3d:
-            if not self.build_button.isHidden() and not w.inference.ready:
-                self.build_button.setEnabled(False)
-                reasons.append("Build 3D view needs an installed segmentation model.")
-            if not w.charm.text() or not Path(w.charm.text()).is_file():
-                self.reconstruct_button.setEnabled(False)
-                reasons.append("Detailed head models need CHARM setup.")
-        set_ui(self.setup_hint, " ".join(reasons))
-        self.setup_hint.setVisible(bool(reasons))
+        needs_model = opened and not self.build_button.isHidden() and not w.inference.ready
+        if needs_model:
+            self.build_button.setEnabled(False)
+        set_ui(self.setup_hint, "No segmentation model is installed. You can still inspect this MRI." if needs_model else "")
+        self.setup_hint.setVisible(needs_model)
         self.stop_button.setVisible(running)
         self.review_button.setVisible(result_open and not viewing_3d and not running)
         self.views_menu.menuAction().setVisible(viewing_3d and bool(self.saved_views))
@@ -223,12 +211,10 @@ class PhysicianWorkspace(QObject):
         self.result_tools.setVisible(result_open and not running)
         self.result_tools.setEnabled(not w.busy)
         self.report_action.setEnabled(result_open and self.report_path() is not None)
-        self.mesh_action.setEnabled(result_open and w.head_model.kind == "simnibs" and w.head_model.mesh_path is not None)
         self.export_action.setEnabled(w.export_source is not None)
         w.tabs.setTabEnabled(w.tabs.indexOf(w.mesh_view), result_open)
         if running:
-            text = (w.inference.metrics if w.inference.busy else source_text(w.elapsed))
-            set_ui(w.activity_label, ("Building 3D view" if w.inference.busy else "Creating head model") + " · " + text)
+            set_ui(w.activity_label, "Building 3D model · " + w.inference.metrics)
             w.notifications.setCurrentWidget(w.activity_banner)
 
     def allowed_path(self, path):
@@ -277,8 +263,6 @@ class PhysicianWorkspace(QObject):
         w = self.window
         w.clear_model()
         w.clear_overlay()
-        w.t1.setText(str(volume.path))
-        w.t2.clear()
         w.mri_loaded(volume)
         w.tabs.setCurrentIndex(0)
         self.refresh()
@@ -295,8 +279,6 @@ class PhysicianWorkspace(QObject):
         w.clear_overlay()
         for panel in w.panels:
             panel.set_volume(None)
-        w.t1.clear()
-        w.t2.clear()
         w.metadata.clear()
         set_ui(w.feedback, "Open a new MRI or return to a saved study.")
         w.clear_task_error()
@@ -330,64 +312,9 @@ class PhysicianWorkspace(QObject):
         w.inference.start(self.source_path, output)
         self.refresh()
 
-    def create_head_model(self):
-        w = self.window
-        if w.busy or not self.source_path:
-            return
-        if not w.charm.text() or not Path(w.charm.text()).is_file():
-            w.show_notice("error", "Head model setup required",
-                          "The CHARM launcher is unavailable. You can still open an existing head model.")
-            return
-        dialog = QDialog(w)
-        dialog.setWindowTitle("Create detailed head model")
-        column = QVBoxLayout(dialog)
-        label = QLabel(f"Source T1 MRI · {self.source_path.name}")
-        label.setTextFormat(Qt.TextFormat.PlainText)
-        column.addWidget(label)
-        column.addWidget(QLabel("T2 is optional. If added, confirm it belongs to the same study."))
-        t2 = []
-        t2_label = QLabel("No T2 selected")
-        t2_label.setTextFormat(Qt.TextFormat.PlainText)
-        column.addWidget(t2_label)
-
-        def choose_t2():
-            path, _ = QFileDialog.getOpenFileName(dialog, translate("Choose matching T2 MRI"), "", translate(MRI_FILTER))
-            if path and QMessageBox.question(dialog, translate("Confirm matching study"),
-                    translate("Does this T2 MRI belong to the same study as the open T1?")) == QMessageBox.StandardButton.Yes:
-                try:
-                    selected = self.allowed_path(path)
-                    if selected == self.source_path:
-                        raise ValueError("Choose a separate T2 MRI for this study.")
-                    t2[:] = [selected]
-                    t2_label.setText(t2[0].name)
-                except STORE_ERRORS as error:
-                    QMessageBox.warning(dialog, translate("T2 unavailable"), translate(str(error)))
-
-        column.addWidget(self.button("Add or change T2…", choose_t2))
-        actions = QHBoxLayout()
-        actions.addWidget(self.button("Cancel", dialog.reject))
-        actions.addStretch(1)
-        actions.addWidget(self.button("Create head model", dialog.accept, primary=True))
-        column.addLayout(actions)
-        localize(dialog)
-        if dialog.exec() != QDialog.DialogCode.Accepted or not self.confirm_leave():
-            return
-        try:
-            self.verify_current_source()
-            w.output.setText(str(self.output_directory("charm_output")))
-        except STORE_ERRORS as error:
-            w.show_notice("error", "Head model could not start", str(error))
-            return
-        w.t1.setText(str(self.source_path))
-        w.t2.setText(str(t2[0]) if t2 else "")
-        w.subject.setText("study_" + self.study_id[:8] + "_" + uuid4().hex[:8])
-        w.start_job()
-
     def stop(self):
         if self.window.inference.busy:
             self.window.inference.confirm_cancel()
-        elif self.window.timer.isActive():
-            self.window.confirm_reconstruction_cancel()
 
     def inference_notice(self, level, title, message):
         if self.window.inference.busy:
@@ -408,14 +335,6 @@ class PhysicianWorkspace(QObject):
         result = self.store.add_result(self.study_id, "prediction", model.labels[0],
                                        digest, model.units_assumed)
         self.show_model(model, result)
-
-    def reconstruction_completed(self, folder):
-        def read():
-            self.verify_current_source()
-            model = load_model(self.allowed_path(folder))
-            self.verify_current_source()
-            return model, result_identity(model)
-        self.window.run_task(read, self.new_head_loaded, activity="Opening the reconstructed head model")
 
     def new_head_loaded(self, loaded):
         model, digest = loaded
@@ -716,11 +635,6 @@ class PhysicianWorkspace(QObject):
     def open_report(self):
         if self.result_id and not self.window.busy and (report := self.report_path()) is not None:
             self.window.open_path(report)
-
-    def open_mesh(self):
-        w = self.window
-        if self.result_id and not w.busy and w.head_model.mesh_path is not None:
-            w.open_mesh(w.head_model.mesh_path, w.charm.text())
 
     def export_model(self):
         w = self.window

@@ -140,3 +140,9 @@ On macOS, 155 Workbench tests passed. A stand-in inference process exercised the
 Both windows expose the language menu beside Open. Switching updates the existing widgets and preserves the underlying study. A synthetic NIfTI check caught a separate issue where the home page stayed visible after loading. The viewer now selects the slice page when opening a study.
 
 On macOS, 160 Workbench tests passed and the CHARM launcher suite had 20 passes and one skip. Offscreen checks covered switching with an open MRI, contrast and slice position, dialog actions, atlas search, notes, model controls and preference persistence. The frozen Standard app passed the bundle smoke test with Turkish resources. These checks exclude native GPU rendering, Windows and installation. No release was published.
+
+## Study viewer model creation
+
+The study viewer opens without initializing the CHARM launcher. **Build 3D model** uses the configured segmentation model, which is E5 in Standard. Existing head models remain readable. Single-scan and batch CHARM execution belong to the source-only technical tool. Saved prediction metadata retains the model version.
+
+The 160 Workbench tests passed on macOS, including the technical launcher test with a stand-in process. With a synthetic T1 and the local E5 configuration, the Turkish button prepared a validated E5 prediction command. This check intercepted process startup and did not run inference.

@@ -189,8 +189,9 @@ class MeshView(QWidget):
     open_review = Signal()
     save_point_requested = Signal()
 
-    def __init__(self):
+    def __init__(self, *, show_model_names=True):
         super().__init__()
+        self.show_model_names = show_model_names
         self.demo_entries = []
         self.other_reviews = {}
         self.undo_stack, self.redo_stack = [], []
@@ -1253,6 +1254,7 @@ class MeshView(QWidget):
             set_ui(self.atlas_buttons[1], value)
         if predicted:
             version = "E5" if self.predicted_atlas == "DKT31" else "E4"
+            version = version if self.show_model_names else "This model"
             hint = f"{version} supports {self.predicted_atlas} only. Predictions are unvalidated."
             for index in range(self.region_atlas.count()):
                 value = self.region_atlas.itemData(index)
@@ -1262,9 +1264,9 @@ class MeshView(QWidget):
                     item.setToolTip("" if value == self.predicted_atlas else hint)
             self.set_region_controls(True, hint)
         elif model.kind != "simnibs":
-            self.set_region_controls(False, "Standard AI segmentations and exports lack regions. Open an atlas-ready head model or E4/E5 result.")
+            self.set_region_controls(False, "This model has no brain regions. Open a model with an atlas.")
         elif not regions.has_cortex(model.directory):
-            self.set_region_controls(False, "This model has no charm cortical surfaces. Open a model with pial and registered sphere files.")
+            self.set_region_controls(False, "This model has no cortical surfaces. Open a model with pial and registered sphere files.")
         else:
             available = regions.available_atlases()
             for index in range(self.region_atlas.count()):
@@ -1395,6 +1397,8 @@ class MeshView(QWidget):
             count = len(self.region_items)
             if regions.surface == "pial":
                 self.atlas_hint = f"{count} regions across both sides. Tick to show, click a name to select."
+            elif not self.show_model_names:
+                self.atlas_hint = f"{count} predicted regions · estimated sides, unvalidated."
             else:
                 self.atlas_hint = f"{count} regions predicted by {'E5' if regions.atlas == 'DKT31' else 'E4'} · estimated sides, unvalidated."
             set_ui(self.region_hint, self.atlas_hint)

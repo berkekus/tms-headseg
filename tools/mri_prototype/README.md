@@ -1,6 +1,6 @@
 # MRI Workbench prototype
 
-A local PySide6 desktop tool for inspecting NIfTI MRI, reopening SimNIBS head models and exported project models, displaying E1/E2/E3/E4/E5 predictions, viewing tissue surfaces in 3D, exporting a model, and launching installed CHARM. E3 and E4 inference are available to Technical Team only; E4 and E5 results also color brain regions in 3D without charm. It imports the `tools/charm_gui` window and runner and the `tools/headmodel` geometry package, and reuses `tools/e1_training/surface_view.py` for display geometry; keep those sibling folders together.
+A local PySide6 desktop tool for inspecting NIfTI MRI, reopening SimNIBS head models and exported project models, displaying E1/E2/E3/E4/E5 predictions, viewing tissue surfaces in 3D, exporting a model, and launching installed CHARM. E3 and E4 inference are available to Technical Team only; E4 and E5 results also color brain regions in 3D without charm. Only the development tool loads the CHARM launcher. Both windows use the `tools/charm_gui` process runner and the `tools/headmodel` geometry package, and reuses `tools/e1_training/surface_view.py` for display geometry; keep those sibling folders together.
 
 ## Language
 
@@ -8,7 +8,7 @@ Use the language menu to the left of **Open** in either workspace. Choose **Tür
 
 ## Standard installation
 
-[Workbench Standard](../../packaging/standard/README.md) includes the E5 fold 1 CPU runtime. Install the application, open a T1 MRI and select **Build 3D view · E5**. No model folder, Python environment or internet connection is needed for this operation. The following instructions are for source installations.
+[Workbench Standard](../../packaging/standard/README.md) includes the E5 fold 1 CPU runtime. Install the application, open a T1 MRI and select **Build 3D model**. No model folder, Python environment or internet connection is needed for this operation. The following instructions are for source installations.
 
 Standard builds from 0.2.1 show [update notifications](../../packaging/standard/README.md#update-notifications). In the public 0.2.1 release, signed installers download inside Workbench and the user chooses when to restart. Use **Settings** for manual checks and the automatic check preference. Source and Trial sessions do not poll GitHub.
 
@@ -62,8 +62,8 @@ SimNIBS must be installed separately to create a model. MRI and existing-model i
 ## Physician and Technical Team workspaces
 
 1. Both installers open the study viewer only. The development tools below require a source checkout. Start Workbench to open Physician directly. For model tests run `tools/mri_prototype/.venv/bin/python tools/mri_prototype/technical.py` from the project root on macOS or use the VS Code model testing configuration above.
-2. In the development tool, open **AI segmentation → Model setup** and choose the model version, trained model folder, inference Python, and physician results folder. Select **Save for Physician workspace** to configure the source viewer. Standard always uses the installed E5 model. The **Settings** menu’s **Physician model setup** shortcut opens the same section. **Test T1 MRI** and **Test results folder** are for optional technical test runs. Until the first save, Workbench can use a valid existing `outputs/workbench/settings.json` model configuration. Physician runs always use the T1 MRI opened in the study. For optional detailed head reconstruction, set the CHARM launcher in **Reference tools** before saving. Choose output folders outside Git.
-3. In Physician, select **Open T1 MRI**, inspect the slices, then choose **Build 3D view**. **Create detailed head model** is a separate CHARM path. A matching T2 can be added there if available.
+2. In the development tool, open **AI segmentation → Model setup** and choose the model version, trained model folder, inference Python, and physician results folder. Select **Save for Physician workspace** to configure the source viewer. Standard always uses the installed E5 model. The **Settings** menu’s **Physician model setup** shortcut opens the same section. **Test T1 MRI** and **Test results folder** are for optional technical test runs. Until the first save, Workbench can use a valid existing `outputs/workbench/settings.json` model configuration. Physician runs always use the T1 MRI opened in the study. Choose output folders outside Git.
+3. In Physician, select **Open T1 MRI**, inspect the slices, then choose **Build 3D model**. Only the development tool can run CHARM, under **Reference tools**. Existing head models can still be opened for review.
 4. Use **Tissues**, **Surface**, and **Brain regions** in the 3D inspector. **Reset camera** restores the default orientation and fits the visible geometry. The available controls depend on the result. Tissue detail and smoothing use segmentation labels. Atlas colors, region visibility, click-to-identify, and M1/DLPFC highlighting use compatible CHARM cortical surfaces and locally available atlas data. Eye surfaces are listed when present in the model.
 5. Select **Save view** to keep the camera, tissue settings, slices, overlays, active atlas, and confirmed reviews with their notes in one named view. **Back to studies** is at the lower right of an open study and prompts about unsaved view changes. **Open saved study** reopens the linked result and the active saved view. If the source moved, **Locate original MRI** verifies the file before opening it. Keep the original NIfTI and result files in place for subsequent review.
 

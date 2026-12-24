@@ -1,4 +1,4 @@
-"""Isolated local MRI inspection prototype; reuses the CHARM launcher's workflow."""
+"""Shared MRI workbench and standalone study viewer."""
 
 from pathlib import Path
 from html import escape
@@ -7,25 +7,22 @@ from tempfile import TemporaryDirectory
 
 from localization import LanguageButton, load_language, localize, set_ui, source_text, translate
 
-from PySide6.QtCore import QElapsedTimer, QStandardPaths, QThread, QTimer, Qt, Signal
+from PySide6.QtCore import QElapsedTimer, QUrl, QStandardPaths, QThread, QTimer, Qt, Signal
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
+    QMainWindow,
     QApplication, QDialog, QDialogButtonBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QMenu,
     QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSizePolicy,
     QStackedWidget, QTabWidget, QToolButton, QVBoxLayout, QWidget,
 )
 
-# Reuse launcher behavior, including process ownership and packaged-runtime handling.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "charm_gui"))
-from app import Window as LauncherWindow
-
 from viewer import SlicePanel, label_color, display_voxel
-from volume import load_volume
 from model import load_e1_model, load_model, load_predicted_regions
 from mesh_viewer import MeshView, configure_surface_format
 from study_inference import StudyInference, PHYSICIAN_MODELS
 from inference_runner import validate_model_files, validate_output_folder
 from visual_theme import DisplayControls, dismiss_button, notice_icon, style_notice_icon, set_message, ValueSlider, NumberField
-from visual_theme import apply_light_theme, compact_action, refresh_style
+from visual_theme import apply_light_theme, refresh_style
 
 from headmodel.build_model import build_model
 from physician_workspace import PhysicianWorkspace
@@ -49,22 +46,18 @@ class LoadTask(QThread):
             self.failed.emit(str(error) or type(error).__name__)
 
 
-class WorkbenchWindow(LauncherWindow):
+class WorkbenchWindow:
+    """Shared UI mixin for the study window and the technical launcher."""
+
+    show_model_names = False
     ui_text = staticmethod(translate)
     set_label = staticmethod(set_ui)
 
     def __init__(self, store=None):
         configure_surface_format()
         super().__init__()
-        self.cancel_button.clicked.disconnect()
-        self.cancel_button.clicked.connect(self.confirm_reconstruction_cancel)
+        self.closing = False
         processing = self.takeCentralWidget()
-        for button in processing.findChildren(QPushButton):
-            compact_action(button)
-        processing.layout().setContentsMargins(16, 12, 16, 12)
-        self.start_button.setStyleSheet("")
-        self.start_button.setObjectName("primary")
-        self.cancel_button.setObjectName("stopAction")
         self.volume = None
         self.task = None
         self.overlay = None
@@ -290,7 +283,7 @@ class WorkbenchWindow(LauncherWindow):
         inspection_scroll.setWidget(inspection)
         self.tabs.addTab(inspection_scroll, "MRI images")
         self.add_processing(processing)
-        self.mesh_view = MeshView()
+        self.mesh_view = MeshView(show_model_names=self.show_model_names)
         self.demo_export = self.export_menu.addAction("Anatomy review (JSON)...", self.export_demo)
         self.demo_pdf = self.export_menu.addAction("Anatomy report (PDF)...", lambda: self.export_demo(pdf=True))
         self.mesh_view.demo_changed.connect(self.update_demo_export)
@@ -307,7 +300,6 @@ class WorkbenchWindow(LauncherWindow):
         self.inference.notice.connect(self.show_notice)
         self.inference.completed.connect(self.inference_completed)
         self.tabs.currentChanged.connect(self.tab_changed)
-        set_ui(self.model_button, "Open 3D mesh in Gmsh")
         self.feedback = QLabel()
         self.feedback.setObjectName("footerMessage")
         self.feedback.setFixedHeight(20)
@@ -343,9 +335,11 @@ class WorkbenchWindow(LauncherWindow):
         pass
 
     def add_processing(self, processing):
-        # Keep the single-study CHARM controls alive for reconstruction.
-        processing.setParent(self)
-        processing.hide()
+        pass
+
+    def open_path(self, path):
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
+            QMessageBox.warning(self, translate("Could not open"), translate(f"Open this path manually:\n{path}"))
 
     def set_map_display(self, panel):
         pass
@@ -388,7 +382,7 @@ class WorkbenchWindow(LauncherWindow):
 
     @property
     def busy(self):
-        return (self.task is not None or self.timer.isActive()
+        return (self.task is not None
                 or (self.inference is not None and self.inference.busy))
 
     @property
@@ -402,7 +396,6 @@ class WorkbenchWindow(LauncherWindow):
                                 "Review the slices before building a 3D view.")
         self.sidebar_column.setVisible(self.volume is not None)
         self.mesh_view.set_detail_available(not busy and not self.processing_blocked)
-        self.start_button.setEnabled(not busy and not self.processing_blocked)
         for control in (self.level, self.width, self.auto_button):
             control.setEnabled(self.volume is not None)
         self.opacity.setEnabled(self.overlay is not None)
@@ -411,7 +404,7 @@ class WorkbenchWindow(LauncherWindow):
         self.open_files.setEnabled(not busy)
         self.update_demo_export()
         if self.inference is not None:
-            self.inference.set_available(self.task is None and not self.timer.isActive()
+            self.inference.set_available(self.task is None
                                          and not self.processing_blocked)
         if self.physician is not None:
             self.physician.refresh()
@@ -512,8 +505,6 @@ class WorkbenchWindow(LauncherWindow):
     def model_loaded(self, model):
         self.head_model = model
         self.tissues = model.tissues
-        self.t1.setText(str(model.volume.path))
-        self.t2.clear()
         self.mri_loaded(model.volume)
         self.labels_loaded(model.labels)
         self.mesh_view.set_model(model)
@@ -762,24 +753,6 @@ class WorkbenchWindow(LauncherWindow):
         task.deleteLater()
         self.update_controls()
 
-    def load_mri(self, path):
-        if not path or self.busy:
-            return
-        self.t1.setText(str(Path(path).expanduser().resolve()))
-        self.clear_model()
-        self.volume = None
-        self.clear_overlay()
-        for panel in self.panels:
-            panel.set_volume(None)
-        self.metadata.clear()
-        self.source.setText(Path(path).name)
-        set_ui(self.feedback, "Loading MRI and preparing world-aligned slices…")
-        self.tabs.setCurrentIndex(0)
-        self.run_task(lambda: load_volume(path), self.mri_loaded,
-                      error_title="MRI could not be opened",
-                      recovery="Use Open MRI to choose a 3D .nii or .nii.gz file.",
-                      activity="Opening T1 MRI and preparing slices")
-
     def mri_loaded(self, volume):
         self.functional_map = None
         self.volume = volume
@@ -835,47 +808,6 @@ class WorkbenchWindow(LauncherWindow):
             panel.refresh()
         self.update_controls()
 
-    def start_job(self):
-        if self.busy or self.processing_blocked:
-            return
-        selected = Path(self.t1.text()).expanduser().resolve()
-        source = self.volume.path if self.volume is not None else None
-        if self.physician is not None:
-            source = self.physician.source_path
-        if source != selected:
-            set_ui(self.feedback, "Load and inspect the selected T1 MRI before starting CHARM.")
-            self.show_notice("error", "MRI inspection required", self.feedback.text())
-            self.tabs.setCurrentIndex(0)
-            return
-        super().start_job()
-        if self.timer.isActive() and self.physician is None:
-            self.show_notice("info", "CHARM reconstruction started", "Follow live output in Reference tools. Review the result before use.")
-        self.update_controls()
-
-    def tick(self):
-        was_running = self.timer.isActive()
-        super().tick()
-        if was_running and not self.timer.isActive():
-            self.update_controls()
-            if self.runner.cancelled:
-                self.show_notice("warning", "Reconstruction cancelled", source_text(self.status))
-            elif not self.runner.complete or self.run_error:
-                self.show_notice("error", "Reconstruction did not complete", source_text(self.status))
-            if self.runner.complete and not self.run_error and not self.closing:
-                if self.physician is not None:
-                    self.physician.reconstruction_completed(self.runner.job.model_dir)
-                else:
-                    self.load_head_model(self.runner.job.model_dir)
-
-    def confirm_reconstruction_cancel(self):
-        if not self.timer.isActive():
-            return
-        answer = QMessageBox.question(self, translate("Stop active reconstruction?"),
-            translate("Stop CHARM and its child processes? Partial output and logs will remain."),
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
-        if answer == QMessageBox.StandardButton.Yes and self.timer.isActive():
-            self.cancel_job()
-
     def closeEvent(self, event):
         if self.task is not None:
             set_ui(self.feedback, "Image loading is finishing. Close again once it completes.")
@@ -909,7 +841,7 @@ class WorkbenchWindow(LauncherWindow):
                 self.physician.progress_timer.stop()
 
 
-class Window(WorkbenchWindow):
+class Window(WorkbenchWindow, QMainWindow):
     """Study viewer used by both the source launcher and installers."""
 
     def __init__(self, store):
@@ -924,10 +856,6 @@ class Window(WorkbenchWindow):
         self.inference = StudyInference(self, self.setup or {})
 
     def configure_workspace(self, header, layout):
-        if self.setup:
-            for key, field in (("charm", self.charm), ("charm_output", self.output)):
-                if key in self.setup:
-                    field.setText(self.setup[key])
         self.notifications.setFixedHeight(80)
         self.physician = PhysicianWorkspace(self, self.store, self.setup, header, layout)
         if INSTALLED_VERSION and "--smoke-test" not in sys.argv:

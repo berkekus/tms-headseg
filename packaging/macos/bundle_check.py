@@ -44,7 +44,7 @@ def check(app, window_type):
         window = window_type(WorkspaceStore(folder))
         window.show()
         app.processEvents()
-        if window.physician is None or window.tabs.count() != 2 or hasattr(window, "batch"):
+        if window.physician is None or window.tabs.count() != 2 or hasattr(window, "batch") or hasattr(window, "start_job"):
             raise RuntimeError("Expected only the study viewer")
         if expected and window.inference.experiment != "E5":
             raise RuntimeError("Standard must use bundled E5")
@@ -52,7 +52,8 @@ def check(app, window_type):
         try:
             use_language("tr")
             localize(window)
-            if window.open_files.text() != "Aç" or not getattr(app, "_workbench_translator", None):
+            if (window.open_files.text() != "Aç" or window.physician.build_button.text() != "3B model oluştur"
+                    or not getattr(app, "_workbench_translator", None)):
                 raise RuntimeError("Turkish Workbench or Qt translations missing")
         finally:
             use_language(original)

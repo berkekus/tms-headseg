@@ -2,6 +2,8 @@
 
 ## 2026-12-24
 
+- Moved single-study CHARM execution to the development tool. The study viewer offers one [model creation action](experiments/workbench-atlas-ui.md#study-viewer-model-creation).
+
 - Fixed slice visibility after opening an MRI. Added a persistent English and Turkish language menu in the study viewer and technical tool. Recorded [localization checks](experiments/workbench-atlas-ui.md#turkish-interface).
 
 ## 2026-12-23

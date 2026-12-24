@@ -4,7 +4,7 @@ Use a single native installer per computer. On Apple Silicon open the DMG and dr
 
 In the next build, the [language menu](../../tools/mri_prototype/README.md#language) beside **Open** switches between English and Turkish, including during study review.
 
-Open a T1 NIfTI in millimetres and choose **Build 3D view · E5**. Results go to user storage. The installer opens the study viewer directly. The [model test tool](../../tools/mri_prototype/README.md#physician-and-technical-team-workspaces) is available only from source. Standard resolves E5 relative to the installed app on each start, including after moving it. CHARM and E1 through E4 are separate. The older Trial viewer does not include E5.
+Open a T1 NIfTI in millimetres and choose **Build 3D model**. Results go to user storage. The installer opens the study viewer directly. The [model test tool](../../tools/mri_prototype/README.md#physician-and-technical-team-workspaces) is available only from source. Standard resolves E5 relative to the installed app on each start, including after moving it. CHARM and E1 through E4 are separate. The older Trial viewer does not include E5.
 
 This research build has no clinical validation. The Mac build uses an ad hoc signature and has no notarization. The Windows installer is unsigned. Review distribution permissions, signing, target hardware and site acceptance before deployment.
 

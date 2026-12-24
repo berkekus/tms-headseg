@@ -43,7 +43,7 @@ def _turkish(text):
         return TR[text]
     if text.endswith("...") and text[:-3] in TR:
         return TR[text[:-3]] + "..."
-    if text.startswith(("Building 3D view · ", "Creating head model · ")):
+    if text.startswith("Building 3D model · "):
         title, _, detail = text.partition(" · ")
         return TR[title] + " · " + _turkish(detail)
     if " &nbsp; › &nbsp; " in text:
@@ -77,7 +77,7 @@ def _turkish(text):
             match = pattern.fullmatch(text)
             if match:
                 values = match.groups()
-                if text.startswith(("View saved · ", "Restored view · ", "Source T1 MRI · ", "Study ",
+                if text.startswith(("View saved · ", "Restored view · ", "Study ",
                                     "Save the camera,", "Open this path manually:")):
                     return target.format(*values)
                 return target.format(*(_turkish(value) for value in values))

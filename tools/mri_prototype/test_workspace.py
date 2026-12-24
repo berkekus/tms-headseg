@@ -85,7 +85,9 @@ class WorkspaceTests(unittest.TestCase):
             self.assertEqual(panel.python, str(runtime(root)))
             self.assertEqual(panel.model, str(root / "model"))
             self.assertEqual(panel.device, "cpu")
-            self.assertIn("E5", window.physician.build_button.text())
+            self.assertEqual(window.physician.build_button.text(), "Build 3D model")
+            self.assertFalse(hasattr(window, "start_job"))
+            self.assertFalse(hasattr(window, "charm"))
             job = InferenceJob(runtime(root), root / "model", self.root / "input.nii",
                                self.root, "test", experiment="E5")
             self.assertEqual(job.command()[:5], [str(runtime(root)), "-I", "-B", "-u", str(root / "worker.py")])

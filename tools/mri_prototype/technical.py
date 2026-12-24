@@ -13,6 +13,9 @@ from PySide6.QtWidgets import (
     QScrollArea, QTabWidget, QVBoxLayout, QWidget,
 )
 
+# Reuse launcher behavior, including process ownership and packaged-runtime handling.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "charm_gui"))
+from app import Window as LauncherWindow
 from prototype import WorkbenchWindow
 from batch_panel import BatchPanel
 from inference_panel import InferencePanel
@@ -20,11 +23,13 @@ from study_inference import PHYSICIAN_MODELS
 from model import load_e1_model
 from visual_theme import (RowCheckBox, ValueSlider, apply_light_theme, center_page_content,
                           centered_page, compact_action, refresh_style)
-from volume import load_functional_map, load_labels
+from volume import load_functional_map, load_labels, load_volume
 from workspace_store import STORE_ERRORS, WorkspaceStore
 
 
-class TechnicalWindow(WorkbenchWindow):
+class TechnicalWindow(WorkbenchWindow, LauncherWindow):
+    show_model_names = True
+
     def __init__(self, store=None):
         self.batch = None
         super().__init__(store)
@@ -161,6 +166,15 @@ class TechnicalWindow(WorkbenchWindow):
         self.preview_stack.addWidget(self.welcome)
 
     def add_processing(self, processing):
+        self.cancel_button.clicked.disconnect()
+        self.cancel_button.clicked.connect(self.confirm_reconstruction_cancel)
+        for button in processing.findChildren(QPushButton):
+            compact_action(button)
+        processing.layout().setContentsMargins(16, 12, 16, 12)
+        self.start_button.setStyleSheet("")
+        self.start_button.setObjectName("primary")
+        self.cancel_button.setObjectName("stopAction")
+        set_ui(self.model_button, "Open 3D mesh in Gmsh")
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setWidget(processing)
@@ -259,11 +273,11 @@ class TechnicalWindow(WorkbenchWindow):
 
     @property
     def busy(self):
-        return super().busy or (self.batch is not None and self.batch.busy)
+        return super().busy or self.timer.isActive() or (self.batch is not None and self.batch.busy)
 
     @property
     def processing_blocked(self):
-        return self.batch is not None and (self.batch.busy or self.batch.external_active)
+        return self.timer.isActive() or (self.batch is not None and (self.batch.busy or self.batch.external_active))
 
     def closeEvent(self, event):
         if self.batch is not None and self.batch.busy:
@@ -285,6 +299,7 @@ class TechnicalWindow(WorkbenchWindow):
     def update_controls(self):
         super().update_controls()
         busy = self.busy
+        self.start_button.setEnabled(not busy and not self.processing_blocked)
         if self.batch is not None:
             self.batch.set_available(self.task is None and not self.timer.isActive()
                                      and not (self.inference is not None and self.inference.busy))
@@ -302,6 +317,65 @@ class TechnicalWindow(WorkbenchWindow):
         self.functional_controls.setEnabled(not busy)
         self.clear_button.setEnabled(self.overlay is not None and not busy)
         self.existing_report_button.setEnabled(self.head_model is not None and self.head_model.report is not None and not busy)
+
+    def start_job(self):
+        if self.busy or self.processing_blocked:
+            return
+        selected = Path(self.t1.text()).expanduser().resolve()
+        source = self.volume.path if self.volume is not None else None
+        if source != selected:
+            set_ui(self.feedback, "Load and inspect the selected T1 MRI before starting CHARM.")
+            self.show_notice("error", "MRI inspection required", self.feedback.text())
+            self.tabs.setCurrentIndex(0)
+            return
+        super().start_job()
+        if self.timer.isActive():
+            self.show_notice("info", "CHARM reconstruction started", "Follow live output in Reference tools. Review the result before use.")
+        self.update_controls()
+
+    def tick(self):
+        was_running = self.timer.isActive()
+        super().tick()
+        if was_running and not self.timer.isActive():
+            self.update_controls()
+            if self.runner.cancelled:
+                self.show_notice("warning", "Reconstruction cancelled", source_text(self.status))
+            elif not self.runner.complete or self.run_error:
+                self.show_notice("error", "Reconstruction did not complete", source_text(self.status))
+            if self.runner.complete and not self.run_error and not self.closing:
+                self.load_head_model(self.runner.job.model_dir)
+
+    def confirm_reconstruction_cancel(self):
+        if not self.timer.isActive():
+            return
+        answer = QMessageBox.question(self, translate("Stop active reconstruction?"),
+            translate("Stop CHARM and its child processes? Partial output and logs will remain."),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+        if answer == QMessageBox.StandardButton.Yes and self.timer.isActive():
+            self.cancel_job()
+
+    def load_mri(self, path):
+        if not path or self.busy:
+            return
+        self.t1.setText(str(Path(path).expanduser().resolve()))
+        self.clear_model()
+        self.volume = None
+        self.clear_overlay()
+        for panel in self.panels:
+            panel.set_volume(None)
+        self.metadata.clear()
+        self.source.setText(Path(path).name)
+        set_ui(self.feedback, "Loading MRI and preparing world-aligned slices…")
+        self.tabs.setCurrentIndex(0)
+        self.run_task(lambda: load_volume(path), self.mri_loaded,
+                      error_title="MRI could not be opened",
+                      recovery="Use Open MRI to choose a 3D .nii or .nii.gz file.",
+                      activity="Opening T1 MRI and preparing slices")
+
+    def model_loaded(self, model):
+        self.t1.setText(str(model.volume.path))
+        self.t2.clear()
+        super().model_loaded(model)
 
     def choose_mri(self):
         path, _ = QFileDialog.getOpenFileName(self, translate("Open T1 MRI"), str(Path.home()), translate("NIfTI images (*.nii *.nii.gz)"))

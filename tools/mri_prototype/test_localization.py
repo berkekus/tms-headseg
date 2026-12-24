@@ -97,14 +97,14 @@ class LanguageTests(unittest.TestCase):
         def inspect(dialog):
             dialogs.append((dialog.windowTitle(), [button.text() for button in dialog.findChildren(QPushButton)]))
             return QDialog.DialogCode.Rejected
-        w.charm.setText(str(path))
+        self.assertEqual(flow.build_button.text(), "3B model oluştur")
+        self.assertFalse(hasattr(flow, "reconstruct_button"))
         with patch.object(QDialog, "exec", inspect):
             flow.open_study()
-            flow.create_head_model()
             with patch.object(flow, "dirty", return_value=True):
                 self.assertFalse(flow.confirm_leave())
         self.assertEqual([title for title, buttons in dialogs],
-                         ["Kayıtlı çalışma aç", "Ayrıntılı baş modeli oluştur", "Kaydedilmemiş 3B görünüm"])
+                         ["Kayıtlı çalışma aç", "Kaydedilmemiş 3B görünüm"])
         self.assertIn("Kaydet ve çık", dialogs[-1][1])
         w.language_button.select("en")
         self.assertEqual(state(), before)
