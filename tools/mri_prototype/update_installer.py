@@ -83,7 +83,7 @@ class InstallerDownload(QObject):
     def redirect(self, url):
         if (url.scheme() == "https" and url.host() in {"github.com", "release-assets.githubusercontent.com",
                 "objects.githubusercontent.com"} and not url.userInfo() and url.port(443) == 443):
-            self.reply.redirectAllowed()
+            self.reply.redirectAllowed.emit()
         else:
             self.cancel("Unexpected download location.")
 

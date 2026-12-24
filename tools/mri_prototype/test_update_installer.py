@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from PySide6.QtCore import QSettings, QUrl
-from PySide6.QtNetwork import QNetworkReply
+from PySide6.QtNetwork import QNetworkReply, QNetworkRequest
 from PySide6.QtWidgets import QApplication, QMenu, QWidget
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "charm_gui"))
@@ -84,9 +84,14 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse(transfer.path.exists())
 
     def test_redirects(self):
-        transfer = self.transfer(b"")
+        transfer = InstallerDownload(self.window, self.installer)
+        self.addCleanup(transfer.folder.remove)
+        # Use the real PySide signal. A Mock also accepts an invalid direct call.
+        reply = transfer.reply = transfer.manager.get(QNetworkRequest(QUrl("data:,test")))
+        allowed = Mock()
+        reply.redirectAllowed.connect(allowed)
         transfer.redirect(QUrl("https://release-assets.githubusercontent.com/value"))
-        transfer.reply.redirectAllowed.assert_called_once()
+        allowed.assert_called_once_with()
         transfer.redirect(QUrl("https://github.com.example.org/file"))
         self.assertIsNone(transfer.reply)
         self.assertFalse(transfer.path.exists())
