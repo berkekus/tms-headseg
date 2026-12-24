@@ -36,6 +36,7 @@ def check(app, window_type):
             raise RuntimeError("Functional overlay check failed")
     from importlib.util import find_spec
     from workspace_store import WorkspaceStore
+    from localization import language, localize, use_language
     for name in ("technical", "batch_panel", "batch_runner", "inference_panel"):
         if find_spec(name) is not None:
             raise RuntimeError(f"Development module included in installer: {name}")
@@ -47,5 +48,13 @@ def check(app, window_type):
             raise RuntimeError("Expected only the study viewer")
         if expected and window.inference.experiment != "E5":
             raise RuntimeError("Standard must use bundled E5")
-        window.close()
+        original = language()
+        try:
+            use_language("tr")
+            localize(window)
+            if window.open_files.text() != "Aç" or not getattr(app, "_workbench_translator", None):
+                raise RuntimeError("Turkish Workbench or Qt translations missing")
+        finally:
+            use_language(original)
+            window.close()
     print("Bundle checks passed", flush=True)

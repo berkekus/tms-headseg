@@ -1,5 +1,9 @@
 # Knowledge Update Log
 
+## 2026-12-24
+
+- Fixed slice visibility after opening an MRI. Added a persistent English and Turkish language menu in the study viewer and technical tool. Recorded [localization checks](experiments/workbench-atlas-ui.md#turkish-interface).
+
 ## 2026-12-23
 
 - Separated [model testing](../tools/mri_prototype/README.md#physician-and-technical-team-workspaces) from the study viewer and recorded [packaging checks](experiments/workbench-atlas-ui.md#study-viewer-packaging).

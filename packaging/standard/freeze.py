@@ -3,6 +3,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+from PySide6.QtCore import QLibraryInfo
+
 HERE = Path(__file__).resolve().parent
 MAC = HERE.parent / "macos"
 TOOLS = HERE.parents[1] / "tools"
@@ -16,6 +18,8 @@ if __name__ == "__main__":
     if sys.platform == "darwin":
         args.extend(["--icon", HERE.parent / "assets/Workbench.icns",
                      "--osx-bundle-identifier", "local.tms.workbench.standard"])
+    translations = Path(QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath))
+    args.extend(["--add-data", f"{translations / 'qtbase_tr.qm'}:."])
     for path in ("staged", MAC, TOOLS, TOOLS / "charm_gui"):
         args.extend(["--paths", path])
     for src, dst in (("mri_prototype/assets", "assets"), ("brain_regions/data", "brain_regions/data")):

@@ -12,6 +12,8 @@ import uuid
 
 from nibabel.filebasedimages import ImageFileError
 
+from localization import set_ui, translate
+
 from PySide6.QtCore import QTimer, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QTextCursor
 from PySide6.QtWidgets import (
@@ -73,7 +75,7 @@ class InferencePanel(QWidget):
         self.python = self.path_field(setup_form, "Inference Python", "file")
         self.python.setToolTip("Separate inference environment with nnU-Net 2.8.1 / torch 2.6.0. Keep its venv executable path; do not select SimNIBS Python.")
         self.model = self.path_field(setup_form, "Trained model folder", "folder")
-        self.model.setToolTip("Your trusted model folder containing plans.json, dataset.json and fold_0/checkpoint_final.pth.")
+        set_ui(self.model, "Your trusted model folder containing plans.json, dataset.json and fold_0/checkpoint_final.pth.", "toolTip")
         self.test_inputs_form = form
         self.workstation_output = None
         self.mri = self.path_field(form, "Source T1 MRI", "image")
@@ -186,16 +188,16 @@ class InferencePanel(QWidget):
                 self.python.clear()
                 self.setup_button.setChecked(True)
         label = "Run test" if self.workstation_output is not None else "Create"
-        self.run_button.setText(f"{label} {experiment} segmentation")
+        set_ui(self.run_button, f"{label} {experiment} segmentation")
         self.assume_mm.setEnabled(experiment == "E1")
         if self.workstation_output is not None:
             self.save_workstation_button.setEnabled(experiment not in TECHNICAL_ONLY)
         restriction = " Technical Team only; the Physician model stays unchanged." if experiment in TECHNICAL_ONLY else ""
-        self.model.setToolTip(f"Choose the model folder containing plans.json, dataset.json and {checkpoint_path(experiment)}.")
+        set_ui(self.model, f"Choose the model folder containing plans.json, dataset.json and {checkpoint_path(experiment)}.", "toolTip")
         if experiment in ("E4", "E5"):
             atlas = "DKT31" if experiment == "E5" else "DK40"
             restriction += f" Predicted {atlas} regions are available in 3D view → Brain regions. Research use only."
-        self.status.setText(f"{experiment} selected. Choose your MRI, then click {label} {experiment} segmentation." + restriction)
+        set_ui(self.status, f"{experiment} selected. Choose your MRI, then click {label} {experiment} segmentation." + restriction)
 
     def restore_local_defaults(self, path=None):
         """Prefill reviewed local paths; never start work or enable unit assumptions."""
@@ -238,13 +240,13 @@ class InferencePanel(QWidget):
                 "tta": self.tta.isChecked()}
 
     def add_physician_setup(self, output, save):
-        self.intro.setText("Use Model setup to save the model for physicians. A test run is optional.")
+        set_ui(self.intro, "Use Model setup to save the model for physicians. A test run is optional.")
         test_title = QLabel("Optional test run")
         test_title.setObjectName("cardTitle")
         row, _ = self.test_inputs_form.getWidgetPosition(self.mri.parentWidget())
         self.test_inputs_form.insertRow(row, test_title)
         for field, title in ((self.mri, "Test T1 MRI"), (self.output, "Test results folder")):
-            self.test_inputs_form.labelForField(field.parentWidget()).setText(title)
+            set_ui(self.test_inputs_form.labelForField(field.parentWidget()), title)
             field.setAccessibleName(title)
         self.workstation_output = self.path_field(self.setup_form, "Physician results folder", "folder")
         self.workstation_output.setText(output)
@@ -259,7 +261,7 @@ class InferencePanel(QWidget):
         self.save_workstation_button.clicked.connect(save)
         self.setup_form.addRow("", self.save_workstation_button)
         self.run_button.setObjectName("")
-        self.run_button.setText(f"Run test {self.experiment.currentText()} segmentation")
+        set_ui(self.run_button, f"Run test {self.experiment.currentText()} segmentation")
         self.run_button.setToolTip("Choose a Test T1 MRI to run an optional technical test.")
         self.mri.textChanged.connect(lambda: self.set_available(self.available))
         self.set_available(self.available)
@@ -276,10 +278,10 @@ class InferencePanel(QWidget):
         def choose():
             title = field.accessibleName()
             if kind == "folder":
-                path = QFileDialog.getExistingDirectory(self, title, field.text() or str(Path.home()))
+                path = QFileDialog.getExistingDirectory(self, translate(title), field.text() or str(Path.home()))
             else:
-                path, _ = QFileDialog.getOpenFileName(self, title, field.text() or str(Path.home()),
-                    "NIfTI images (*.nii *.nii.gz)" if kind == "image" else "All files (*)")
+                path, _ = QFileDialog.getOpenFileName(self, translate(title), field.text() or str(Path.home()),
+                    translate("NIfTI images (*.nii *.nii.gz)" if kind == "image" else "All files (*)"))
             if path:
                 field.setText(path)
         button.clicked.connect(choose)
@@ -322,7 +324,7 @@ class InferencePanel(QWidget):
             runner = InferenceRunner(job)
             runner.start()
         except (ValueError, OSError, ImageFileError) as error:
-            self.status.setText("Cannot start inference: " + str(error))
+            set_ui(self.status, "Cannot start inference: " + str(error))
             self.notice.emit("error", "Inference could not start", self.status.text())
             return
         if self.runner is not None:
@@ -333,7 +335,7 @@ class InferencePanel(QWidget):
         self.previous_elapsed = runner.previous_elapsed()
         self.logs.setPlainText(f"New inference · {job.device.upper()} · mirror augmentation {'on' if job.tta else 'off'}\nOutput: {job.run_dir}\nLog: {runner.log_path}\n")
         self.progress.setRange(0, 0)
-        self.status.setText(f"Creating an {job.experiment} segmentation. Follow the current step below; stop the run if needed.")
+        set_ui(self.status, f"Creating an {job.experiment} segmentation. Follow the current step below; stop the run if needed.")
         self.cancel_button.setEnabled(True)
         self.folder_button.setEnabled(False)
         self.timer.start()
@@ -345,8 +347,8 @@ class InferencePanel(QWidget):
     def confirm_cancel(self):
         if not self.busy:
             return
-        answer = QMessageBox.question(self, "Stop segmentation inference?",
-            "Stop this prediction and its child workers? Partial output and logs will remain.",
+        answer = QMessageBox.question(self, translate("Stop segmentation inference?"),
+            translate("Stop this prediction and its child workers? Partial output and logs will remain."),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
         if answer == QMessageBox.StandardButton.Yes and self.busy:
             self.cancel()
@@ -356,9 +358,9 @@ class InferencePanel(QWidget):
             try:
                 self.runner.cancel()
                 self.cancel_button.setEnabled(False)
-                self.status.setText("Stopping inference and child workers; partial files will be preserved.")
+                set_ui(self.status, "Stopping inference and child workers; partial files will be preserved.")
             except OSError as error:
-                self.status.setText("Could not cancel: " + str(error))
+                set_ui(self.status, "Could not cancel: " + str(error))
                 self.notice.emit("error", "Inference could not be stopped", self.status.text())
 
     def tick(self):
@@ -377,7 +379,7 @@ class InferencePanel(QWidget):
         if code is None:
             self.update_metrics()
             if not runner.cancelled:
-                self.status.setText(f"Creating an {runner.job.experiment} segmentation. Keep this window open, or cancel the run to stop it.")
+                set_ui(self.status, f"Creating an {runner.job.experiment} segmentation. Keep this window open, or cancel the run to stop it.")
             return
         self.timer.stop()
         runner.close()
@@ -393,8 +395,8 @@ class InferencePanel(QWidget):
             message = f"Inference complete · {elapsed // 60:02d}:{elapsed % 60:02d}. Loading the new prediction in 3D…"
         else:
             message = f"Inference failed (exit {code}). {self.error} Inspect the log; partial files preserved."
-        self.status.setText(message)
-        self.metrics.setText(f"Elapsed: {duration(elapsed)} · " + ("Cancelled" if runner.cancelled else "Prediction saved; preparing the 3D view" if complete else "Failed — see the error and technical log"))
+        set_ui(self.status, message)
+        set_ui(self.metrics, f"Elapsed: {duration(elapsed)} · " + ("Cancelled" if runner.cancelled else "Prediction saved; preparing the 3D view" if complete else "Failed — see the error and technical log"))
         if not complete and not runner.cancelled:
             self.log_toggle.setChecked(True)
         self.set_available(self.available)
@@ -431,10 +433,10 @@ class InferencePanel(QWidget):
                 estimate = f"~{duration(max(1, remaining - age))} for prediction only"
             self.progress.setRange(0, progress['total'])
             self.progress.setValue(progress['done'])
-            self.progress.setFormat("%v / %m prediction tiles")
+            set_ui(self.progress, "%v / %m prediction tiles", "format")
             self.progress.setTextVisible(True)
-        self.metrics.setText(f"Elapsed: {duration(elapsed)} · Remaining estimate: {estimate}\n{stage}")
-        self.metrics.setToolTip("During preparation, a matching earlier run can provide an estimate. Live tile estimates cover prediction. Loading the 3D view is a separate step.")
+        set_ui(self.metrics, f"Elapsed: {duration(elapsed)} · Remaining estimate: {estimate}\n{stage}")
+        set_ui(self.metrics, "During preparation, a matching earlier run can provide an estimate. Live tile estimates cover prediction. Loading the 3D view is a separate step.", "toolTip")
 
     def open_output(self):
         if self.runner is not None:

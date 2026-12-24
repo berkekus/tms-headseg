@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from math import dist
 
 import numpy as np
+from localization import item_source, set_ui
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QPushButton, QHBoxLayout
 
@@ -144,7 +146,7 @@ class StudyGuide:
     def show_background(self, visible):
         for widget in (self.method, self.limit, self.sources):
             widget.setVisible(visible)
-        self.background.setText("Hide study details" if visible else "How was this region chosen?")
+        set_ui(self.background, "Hide study details" if visible else "How was this region chosen?")
 
     def choose(self, index, locate=False):
         self.reset()
@@ -152,10 +154,10 @@ class StudyGuide:
         study = STUDIES[index]
         for i, button in enumerate(self.buttons):
             button.setChecked(index == i)
-        self.cohort.setText(study.cohort)
-        self.method.setText(study.method)
-        self.limit.setText(study.limit)
-        self.sources.setText(" &nbsp; ".join(f'<a href="{url}">{name}</a>' for name, url in study.papers))
+        set_ui(self.cohort, study.cohort)
+        set_ui(self.method, study.method)
+        set_ui(self.limit, study.limit)
+        set_ui(self.sources, " &nbsp; ".join(f'<a href="{url}">{name}</a>' for name, url in study.papers))
         self.refresh()
         if locate and self.start.isEnabled():
             self.locate()
@@ -188,7 +190,7 @@ class StudyGuide:
         anatomy = STUDIES[self.index].anatomy
         if atlas == "a2009s" and STUDIES[self.index].side == "lh":
             anatomy = "Left middle frontal gyrus (broader than DK40)"
-        self.anatomy.setText(anatomy)
+        set_ui(self.anatomy, anatomy)
         loadable = (not loaded and v.regions_supported and getattr(v.model, "kind", "") == "simnibs"
                     and v.region_atlas.model().item(1).isEnabled())
         marked = self.manual is not None
@@ -223,14 +225,14 @@ class StudyGuide:
                     "measure distances, write notes and export a report.")
             if len(v.demo_entries) >= 1000:
                 text = "The review is full. Remove an entry before adding another."
-        self.step.setText(step)
-        self.hint.setText(text)
+        set_ui(self.step, step)
+        set_ui(self.hint, text)
         if self.ring is not None:
             detail = "Gold ring: geometric example, not a treatment target."
             if marked:
                 distance = np.linalg.norm(self.manual[0] - self.point)
                 detail += f"\nDistance from your mark: {distance:.2f} mm."
-            self.result.setText(detail)
+            set_ui(self.result, detail)
 
     def switch_atlas(self, atlas):
         v = self.view
@@ -257,10 +259,10 @@ class StudyGuide:
         study = STUDIES[self.index]
         key, _, point = example_vertex(v.regions, study)
         if key in v.hidden_regions:
-            self.hint.setText("This region is hidden. Tick its name in Brain regions and try again.")
+            set_ui(self.hint, "This region is hidden. Tick its name in Brain regions and try again.")
             return
         self.key, self.point = key, point
-        v.show_pick(None, v.region_items[key].text(), key)
+        v.show_pick(None, item_source(v.region_items[key]), key)
         camera = v.renderer.GetActiveCamera()
         self.camera = camera.NewInstance()
         self.camera.DeepCopy(camera)

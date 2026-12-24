@@ -20,6 +20,15 @@ from installation import command_prefix, external_environment, external_runtime,
 
 
 class Window(QMainWindow):
+    # The standalone launcher uses English. Workbench supplies its UI language.
+    @staticmethod
+    def ui_text(text):
+        return text
+
+    @staticmethod
+    def set_label(label, text):
+        label.setText(text)
+
     def __init__(self):
         super().__init__()
         self.runner = None
@@ -156,22 +165,22 @@ class Window(QMainWindow):
     def choose_path(self, field, name, kind):
         start = str(Path(field.text()).expanduser()) if field.text() else str(Path.home())
         if kind == "folder":
-            selected = QFileDialog.getExistingDirectory(self, name, start)
+            selected = QFileDialog.getExistingDirectory(self, self.ui_text(name), start)
         else:
             filters = "NIfTI images (*.nii *.nii.gz)" if kind == "image" else "All files (*)"
-            selected, _ = QFileDialog.getOpenFileName(self, name, start, filters)
+            selected, _ = QFileDialog.getOpenFileName(self, self.ui_text(name), start, self.ui_text(filters))
         if selected:
             field.setText(selected)
 
     def use_ernie(self):
         root = Path.home() / "Downloads" / "simnibs4_examples"
         if not (root / "org" / "ernie_T1.nii.gz").is_file():
-            selected = QFileDialog.getExistingDirectory(self, "Choose simnibs4_examples folder", str(Path.home()))
+            selected = QFileDialog.getExistingDirectory(self, self.ui_text("Choose simnibs4_examples folder"), str(Path.home()))
             if not selected:
                 return
             root = Path(selected)
         if not (root / "org" / "ernie_T1.nii.gz").is_file():
-            QMessageBox.warning(self, "Ernie not found", "Choose the folder containing org/ernie_T1.nii.gz.")
+            QMessageBox.warning(self, self.ui_text('Ernie not found'), self.ui_text('Choose the folder containing org/ernie_T1.nii.gz.'))
             return
         self.t1.setText(str(root / "org" / "ernie_T1.nii.gz"))
         t2 = root / "org" / "ernie_T2.nii.gz"
@@ -190,9 +199,9 @@ class Window(QMainWindow):
         try:
             args = job.command()
             command = subprocess.list2cmdline(args) if sys.platform == "win32" else shlex.join(args)
-            self.command.setText("Command: " + command)
+            self.set_label(self.command, "Command: " + command)
         except ValueError as error:
-            self.command.setText(str(error))
+            self.set_label(self.command, str(error))
 
     def start_job(self):
         if self.timer.isActive():
@@ -201,7 +210,7 @@ class Window(QMainWindow):
         try:
             runner.start()
         except (ValueError, OSError) as error:
-            QMessageBox.warning(self, "Cannot start CHARM", str(error))
+            QMessageBox.warning(self, self.ui_text('Cannot start CHARM'), self.ui_text(str(error)))
             return
         self.runner = runner
         self.run_error = ""
@@ -213,17 +222,17 @@ class Window(QMainWindow):
         for button in (self.report_button, self.model_button, self.folder_button):
             button.setEnabled(False)
         self.progress.setRange(0, 0)
-        self.status.setText("Running CHARM with math-library threads limited to 1. Live output below; no reliable completion percentage is available.")
+        self.set_label(self.status, "Running CHARM with math-library threads limited to 1. Live output below; no reliable completion percentage is available.")
         self.timer.start()
 
     def cancel_job(self):
         try:
             self.runner.cancel()
         except OSError as error:
-            QMessageBox.warning(self, "Could not stop CHARM", str(error))
+            QMessageBox.warning(self, self.ui_text('Could not stop CHARM'), self.ui_text(str(error)))
             return
         self.cancel_button.setEnabled(False)
-        self.status.setText("Stopping CHARM and child processes. Partial files will be preserved.")
+        self.set_label(self.status, "Stopping CHARM and child processes. Partial files will be preserved.")
 
     def tick(self):
         runner = self.runner
@@ -237,7 +246,7 @@ class Window(QMainWindow):
             runner.cancel()
             code = runner.poll()
         seconds = int(time.monotonic() - runner.started_at)
-        self.elapsed.setText(f"{seconds // 60:02d}:{seconds % 60:02d} elapsed")
+        self.set_label(self.elapsed, f"{seconds // 60:02d}:{seconds % 60:02d} elapsed")
         if code is None:
             return
         self.timer.stop()
@@ -262,7 +271,7 @@ class Window(QMainWindow):
             message = "Output incomplete: CHARM exited successfully, but mesh or tissue labels are missing. Inspect the log."
         else:
             message = f"CHARM failed (exit {code}). Inspect the log. Partial files preserved; retry with a new subject ID."
-        self.status.setText(message)
+        self.set_label(self.status, message)
         self.folder_button.setEnabled(True)
         self.report_button.setEnabled(self.report_path() is not None)
         self.model_button.setEnabled(runner.complete and not self.run_error)
@@ -278,7 +287,7 @@ class Window(QMainWindow):
 
     def open_path(self, path):
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
-            QMessageBox.warning(self, "Could not open", f"Open this path manually:\n{path}")
+            QMessageBox.warning(self, self.ui_text('Could not open'), self.ui_text(f'Open this path manually:\n{path}'))
 
     def open_folder(self):
         job = self.runner.job
@@ -315,12 +324,12 @@ class Window(QMainWindow):
             if not started:
                 raise OSError("Gmsh did not start.")
         except (ValueError, OSError) as error:
-            QMessageBox.warning(self, "Viewer did not start", f"{error}\nOpen the mesh manually in SimNIBS or Gmsh:\n{mesh}")
+            QMessageBox.warning(self, self.ui_text('Viewer did not start'), self.ui_text(f'{error}\nOpen the mesh manually in SimNIBS or Gmsh:\n{mesh}'))
 
     def closeEvent(self, event):
         if self.timer.isActive():
-            answer = QMessageBox.question(self, "Stop active reconstruction?",
-                "Closing will stop CHARM and its child processes. Partial output will remain.",
+            answer = QMessageBox.question(self, self.ui_text("Stop active reconstruction?"),
+                self.ui_text("Closing will stop CHARM and its child processes. Partial output will remain."),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No)
             if answer == QMessageBox.StandardButton.Yes:

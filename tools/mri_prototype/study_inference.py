@@ -7,6 +7,8 @@ import time
 from uuid import uuid4
 
 from nibabel.filebasedimages import ImageFileError
+from localization import translate
+
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtWidgets import QMessageBox
 
@@ -67,8 +69,8 @@ class StudyInference(QObject):
         self.busy_changed.emit()
 
     def confirm_cancel(self):
-        if self.busy and QMessageBox.question(self.parent(), "Stop segmentation inference?",
-                "Stop this prediction? Partial output and logs will remain.",
+        if self.busy and QMessageBox.question(self.parent(), translate("Stop segmentation inference?"),
+                translate("Stop this prediction? Partial output and logs will remain."),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes:
             self.cancel()

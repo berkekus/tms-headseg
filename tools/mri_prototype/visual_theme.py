@@ -3,6 +3,8 @@
 from functools import lru_cache
 from pathlib import Path
 import re
+from localization import set_ui
+
 from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QShortcut, QColor, QIcon, QPalette
 from PySide6.QtWidgets import (
@@ -77,7 +79,7 @@ class RowCheckBox(QCheckBox):
 def set_message(label, level, text):
     label.setTextFormat(Qt.TextFormat.PlainText)
     label.setProperty("notice", level)
-    label.setText(text)
+    set_ui(label, text)
     refresh_style(label)
     label.show()
 
@@ -146,7 +148,7 @@ def paint_disclosure(button, title, expanded):
     """Reflect an existing open/closed state without changing that state."""
     button.setObjectName("disclosure")
     button.setProperty("expanded", bool(expanded))
-    button.setText(f"{title} · {'Hide' if expanded else 'Show'}")
+    set_ui(button, f"{title} · {'Hide' if expanded else 'Show'}")
     button.setIcon(QIcon(str(ASSETS / ("chevron-down.svg" if expanded else "chevron-right.svg"))))
     button.setIconSize(QSize(16, 16))
     button.setAccessibleDescription(f"{title} is {'expanded' if expanded else 'collapsed'}.")
@@ -360,7 +362,7 @@ class DisplayControls:
 
     def apply_theme(self, dark):
         QApplication.instance().setProperty("darkWorkbench", dark)
-        self.theme.setText("Light mode" if dark else "Dark mode")
+        set_ui(self.theme, "Light mode" if dark else "Dark mode")
         self.window.setUpdatesEnabled(False)
         try:
             self.window.setStyleSheet(stylesheet(dark))
@@ -374,7 +376,7 @@ class DisplayControls:
             self.window.showFullScreen()
         else:
             self.window.setWindowState(getattr(self, "previous_state", Qt.WindowState.WindowNoState))
-        self.full.setText("Exit full screen" if entering else "Full screen")
+        set_ui(self.full, "Exit full screen" if entering else "Full screen")
         self.escape.setEnabled(entering)
 
 
@@ -393,8 +395,8 @@ def style_notice_icon(icon, level):
         "warning": ("!", "#805600", "#ffe695"),
         "info": ("i", "#175e94", "#bfe3fb"),
     }[level]
-    icon.setText(symbol)
-    icon.setAccessibleName(level.title())
+    set_ui(icon, symbol)
+    set_ui(icon, level.title(), "accessibleName")
     icon.setStyleSheet(f"font-family: Segoe UI Symbol; background: {fill}; color: {ink}; border-radius: 15px; font-weight: bold; font-size: 18px;")
 
 

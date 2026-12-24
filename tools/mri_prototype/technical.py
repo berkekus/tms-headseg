@@ -4,6 +4,8 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 
+from localization import load_language, set_ui, source_text, translate
+
 from PySide6.QtCore import QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup
 from PySide6.QtWidgets import (
@@ -26,7 +28,7 @@ class TechnicalWindow(WorkbenchWindow):
     def __init__(self, store=None):
         self.batch = None
         super().__init__(store)
-        self.setWindowTitle("MRI Workbench · Model testing")
+        set_ui(self, "MRI Workbench · Model testing", "windowTitle")
 
     def configure_imports(self, root):
         self.open_button = self.open_menu.addAction("MRI...", self.choose_mri)
@@ -49,7 +51,7 @@ class TechnicalWindow(WorkbenchWindow):
             menu.addAction(action)
         self.standard_import_action.triggered.connect(lambda: self.e1_assume_mm.setChecked(False))
         self.assume_import_action.triggered.connect(lambda: self.e1_assume_mm.setChecked(True))
-        self.assume_import_action.setToolTip(self.e1_assume_mm.toolTip())
+        set_ui(self.assume_import_action, self.e1_assume_mm.toolTip(), "toolTip")
         self.e1_assume_mm.toggled.connect(self.refresh_import_options)
         menu.aboutToShow.connect(lambda: self.import_menu_state(True))
         menu.aboutToHide.connect(lambda: self.import_menu_state(False))
@@ -71,6 +73,7 @@ class TechnicalWindow(WorkbenchWindow):
         display = QVBoxLayout(self.functional_controls)
         display.setContentsMargins(0, 0, 0, 0)
         self.functional_name = QLabel()
+        self.functional_name.setProperty("literalText", True)
         self.functional_name.setWordWrap(True)
         self.functional_name.setTextFormat(Qt.TextFormat.PlainText)
         display.addWidget(self.functional_name)
@@ -242,12 +245,11 @@ class TechnicalWindow(WorkbenchWindow):
         assumed = self.e1_assume_mm.isChecked()
         self.standard_import_action.setChecked(not assumed)
         self.assume_import_action.setChecked(assumed)
-        self.open_files.setText("Open (assume mm)" if assumed else "Open")
-        self.import_menu.setTitle("Segmentation units - " + ("assume mm" if assumed else "standard"))
+        set_ui(self.open_files, "Open (assume mm)" if assumed else "Open")
+        set_ui(self.import_menu, "Segmentation units - " + ("assume mm" if assumed else "standard"), "title")
         self.import_options_button.setProperty("attention", assumed)
-        self.import_options_button.setToolTip(
-            "Optional. Current choice: assume mm for older E1 files; physical scale is unverified."
-            if assumed else "Open an MRI, model folder or saved result. Standard units come from the MRI header.")
+        set_ui(self.import_options_button, "Optional. Current choice: assume mm for older E1 files; physical scale is unverified."
+            if assumed else "Open an MRI, model folder or saved result. Standard units come from the MRI header.", "toolTip")
         refresh_style(self.import_options_button)
 
     def import_menu_state(self, opened):
@@ -265,8 +267,8 @@ class TechnicalWindow(WorkbenchWindow):
 
     def closeEvent(self, event):
         if self.batch is not None and self.batch.busy:
-            answer = QMessageBox.question(self, "Stop this CHARM batch?",
-                "Closing will stop this window's batch and its child processes. Partial outputs and logs remain.",
+            answer = QMessageBox.question(self, translate("Stop this CHARM batch?"),
+                translate("Closing will stop this window's batch and its child processes. Partial outputs and logs remain."),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
             if answer == QMessageBox.StandardButton.Yes:
                 self.closing = True
@@ -302,21 +304,21 @@ class TechnicalWindow(WorkbenchWindow):
         self.existing_report_button.setEnabled(self.head_model is not None and self.head_model.report is not None and not busy)
 
     def choose_mri(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Open T1 MRI", str(Path.home()), "NIfTI images (*.nii *.nii.gz)")
+        path, _ = QFileDialog.getOpenFileName(self, translate("Open T1 MRI"), str(Path.home()), translate("NIfTI images (*.nii *.nii.gz)"))
         if path:
             self.load_mri(path)
 
     def choose_model(self):
-        path = QFileDialog.getExistingDirectory(self, "Open a SimNIBS or exported model folder", str(Path.home()))
+        path = QFileDialog.getExistingDirectory(self, translate("Open a SimNIBS or exported model folder"), str(Path.home()))
         if path:
             self.load_head_model(path)
 
     def choose_e1_prediction(self):
         directory = str(self.volume.path.parent) if self.volume is not None else str(Path.home())
-        mri, _ = QFileDialog.getOpenFileName(self, "Choose the MRI for this result", directory, "NIfTI images (*.nii *.nii.gz)")
+        mri, _ = QFileDialog.getOpenFileName(self, translate("Choose the MRI for this result"), directory, translate("NIfTI images (*.nii *.nii.gz)"))
         if not mri:
             return
-        prediction, _ = QFileDialog.getOpenFileName(self, "Choose its saved segmentation", str(Path(mri).parent), "NIfTI labels (*.nii *.nii.gz)")
+        prediction, _ = QFileDialog.getOpenFileName(self, translate("Choose its saved segmentation"), str(Path(mri).parent), translate("NIfTI labels (*.nii *.nii.gz)"))
         if prediction:
             self.load_e1_prediction(mri, prediction, assume_mm=self.e1_assume_mm.isChecked())
 
@@ -330,15 +332,15 @@ class TechnicalWindow(WorkbenchWindow):
             panel.set_volume(None)
         self.metadata.clear()
         self.source.setText(Path(prediction_path).name)
-        self.feedback.setText("Opening MRI and prediction; extracting display surfaces…")
+        set_ui(self.feedback, "Opening MRI and prediction; extracting display surfaces…")
         self.tabs.setCurrentIndex(0)
         def loaded(model):
             self.model_loaded(model)
             if show_3d:
                 self.tabs.setCurrentIndex(2)
-                self.inference.status.setText("Inference complete. New prediction opened in 2D/3D.")
-                self.feedback.setText("New result created on this computer · " + self.feedback.text())
-        on_error = (lambda error: self.inference.status.setText("Inference complete; could not open the new result in 3D: " + error)) if show_3d else None
+                set_ui(self.inference.status, "Inference complete. New prediction opened in 2D/3D.")
+                set_ui(self.feedback, "New result created on this computer · " + source_text(self.feedback))
+        on_error = (lambda error: set_ui(self.inference.status, "Inference complete; could not open the new result in 3D: " + error)) if show_3d else None
         self.run_task(lambda: load_e1_model(mri_path, prediction_path, assume_mm=assume_mm), loaded,
                       on_error=on_error, activity="Opening segmentation and building its 3D preview")
 
@@ -366,7 +368,7 @@ class TechnicalWindow(WorkbenchWindow):
         if self.functional_map is not None:
             percent = self.functional_threshold.value()
             functional_threshold = self.functional_map.peak * (percent / 100)
-            self.functional_threshold_label.setText(f"Min. magnitude: {functional_threshold:.3g} ({percent}% of peak)")
+            set_ui(self.functional_threshold_label, f"Min. magnitude: {functional_threshold:.3g} ({percent}% of peak)")
         panel.functional_map = self.functional_map
         panel.functional_threshold = functional_threshold
         panel.functional_opacity = self.functional_opacity.value() / 100
@@ -375,8 +377,8 @@ class TechnicalWindow(WorkbenchWindow):
         if not self.functional_button.isEnabled():
             return
         path, _ = QFileDialog.getOpenFileName(
-            self, "Open a 3D functional map aligned to this T1", str(self.volume.path.parent),
-            "NIfTI images (*.nii *.nii.gz)")
+            self, translate("Open a 3D functional map aligned to this T1"), str(self.volume.path.parent),
+            translate("NIfTI images (*.nii *.nii.gz)"))
         if path:
             self.load_functional_overlay(path)
 
@@ -391,8 +393,7 @@ class TechnicalWindow(WorkbenchWindow):
             self.functional_name.setToolTip(str(functional_map.path))
             self.refresh_slices()
             self.tabs.setCurrentIndex(0)
-            self.feedback.setText(
-                "Functional map loaded. Confirm the same scan and review alignment in all three views."
+            set_ui(self.feedback, "Functional map loaded. Confirm the same scan and review alignment in all three views."
                 if functional_map.peak else "Functional map has no nonzero values on the display grid.")
 
         self.run_task(lambda: load_functional_map(path, volume), loaded,
@@ -406,7 +407,7 @@ class TechnicalWindow(WorkbenchWindow):
         self.update_controls()
 
     def choose_labels(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Open tissue labels for this MRI", str(self.volume.path.parent), "NIfTI labels (*.nii *.nii.gz)")
+        path, _ = QFileDialog.getOpenFileName(self, translate("Open tissue labels for this MRI"), str(self.volume.path.parent), translate("NIfTI labels (*.nii *.nii.gz)"))
         if path:
             self.load_overlay(path)
 
@@ -415,7 +416,7 @@ class TechnicalWindow(WorkbenchWindow):
             return
         self.clear_model()
         self.clear_overlay()
-        self.feedback.setText("Aligning discrete tissue labels to the MRI grid…")
+        set_ui(self.feedback, "Aligning discrete tissue labels to the MRI grid…")
         self.run_task(lambda: load_labels(path, self.volume), self.labels_loaded, activity="Aligning tissue labels to MRI")
 
 
@@ -439,6 +440,7 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName("MRI Workbench")
     app.setOrganizationName("TMS HeadSeg")
+    load_language()
     apply_light_theme(app)
     with TemporaryDirectory() as temp:
         smoke = "--smoke-test" in sys.argv

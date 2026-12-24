@@ -3,6 +3,8 @@ import json
 import re
 import sys
 
+from localization import localize, set_ui
+
 from PySide6.QtCore import QSettings, QSize, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QIcon
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
@@ -135,8 +137,8 @@ class UpdateButton(QPushButton):
 
     def offer(self):
         version, download, notes = self.release
-        self.setText("Update available")
-        self.setToolTip(f"Update MRI Workbench from v{self.installed} to v{version}")
+        set_ui(self, "Update available")
+        set_ui(self, f"Update MRI Workbench from v{self.installed} to v{version}", "toolTip")
         self.options.clear()
         if self.installer:
             self.options.addAction(f"Download v{version} in Workbench", self.start_download)
@@ -145,6 +147,7 @@ class UpdateButton(QPushButton):
         self.options.addAction("Release notes", lambda: self.open_link(notes))
         self.options.addSeparator()
         self.options.addAction("Remind me later", lambda: self.dismiss(version))
+        localize(self.options)
         self.manual.setEnabled(True)
         self.show()
 
@@ -158,15 +161,16 @@ class UpdateButton(QPushButton):
         self.manual.setEnabled(False)
         self.options.clear()
         self.options.addAction("Cancel download", lambda: transfer.cancel())
-        self.setText("Downloading 0%")
-        self.setToolTip("Downloading the update. Click to cancel.")
+        localize(self.options)
+        set_ui(self, "Downloading 0%")
+        set_ui(self, "Downloading the update. Click to cancel.", "toolTip")
         transfer.progress.connect(self.progress)
         transfer.failed.connect(self.failed)
         transfer.ready.connect(self.ready)
         transfer.start()
 
     def progress(self, percent):
-        self.setText(f"Downloading {percent}%")
+        set_ui(self, f"Downloading {percent}%")
 
     def failed(self, reason):
         self.transfer.deleteLater()
@@ -176,12 +180,13 @@ class UpdateButton(QPushButton):
             self.message(reason)
 
     def ready(self):
-        self.setText("Restart to update")
-        self.setToolTip(f"v{self.release[0]} is verified and ready to install.")
+        set_ui(self, "Restart to update")
+        set_ui(self, f"v{self.release[0]} is verified and ready to install.", "toolTip")
         self.options.clear()
         self.options.addAction("Install and restart", self.restart)
         self.options.addAction("Release notes", lambda: self.open_link(self.release[2]))
         self.options.addAction("Discard download", lambda: self.transfer.cancel())
+        localize(self.options)
 
     def restart(self):
         window = self.window()
@@ -214,4 +219,5 @@ class UpdateButton(QPushButton):
     def message(self, text):
         box = QMessageBox(QMessageBox.Icon.Information, "MRI Workbench updates", text, parent=self.window())
         box.finished.connect(box.deleteLater)
+        localize(box)
         box.open()

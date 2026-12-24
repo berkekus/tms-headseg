@@ -3,6 +3,7 @@
 import colorsys
 
 import numpy as np
+from localization import set_ui, translate
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
@@ -68,7 +69,7 @@ class Canvas(QWidget):
 
     def set_empty_message(self, message):
         self.empty_message = message
-        self.setAccessibleDescription(message)
+        set_ui(self, message, "accessibleDescription")
         self.update()
 
     def paintEvent(self, event):
@@ -77,7 +78,7 @@ class Canvas(QWidget):
         painter.setPen(QColor("#98aeb7"))
         if self.image is None:
             painter.drawText(self.rect().adjusted(18, 18, -18, -18),
-                             Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap, self.empty_message)
+                             Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap, translate(self.empty_message))
             return
         area = self.rect().adjusted(26, 26, -26, -26)
         width = min(area.width(), area.height() * self.aspect)

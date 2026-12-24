@@ -4,6 +4,7 @@ import json
 from math import ceil, dist
 from pathlib import Path
 
+from localization import translate
 from PySide6.QtCore import QIODevice, QSaveFile, QMarginsF, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPageSize, QPainter, QPdfWriter, QTextLayout, QTextOption
 
@@ -44,7 +45,7 @@ def wrapped(text, font, width, device):
 
 
 def print_report(writer, record, snapshot=None):
-    writer.setTitle("Anatomy review | MRI Workbench")
+    writer.setTitle(translate("Anatomy review | MRI Workbench"))
     writer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
     writer.setResolution(120)
     writer.setPageMargins(QMarginsF(0, 0, 0, 0))
@@ -63,12 +64,12 @@ def print_report(writer, record, snapshot=None):
         face.setBold(bold)
         return face
 
-    def label(x, y, value, size=16, color=ink, bold=False, right=False):
+    def label(x, y, value, size=16, color=ink, bold=False, right=False, *, literal=False):
         painter.setFont(font(size, bold))
         painter.setPen(QColor(color))
         align = Qt.AlignmentFlag.AlignRight if right else Qt.AlignmentFlag.AlignLeft
         painter.drawText(QRectF(0 if right else x, y, x if right else 1000-x, size+10),
-                         align | Qt.AlignmentFlag.AlignVCenter, str(value))
+                         align | Qt.AlignmentFlag.AlignVCenter, str(value) if literal else translate(str(value)))
 
     def band(x, y, width, height, color):
         painter.fillRect(QRectF(x, y, width, height), QColor(color))
@@ -113,7 +114,7 @@ def print_report(writer, record, snapshot=None):
             name = entry["name"]
             if entry.get("study_example"):
                 name = f"{entry['study_example']} example / {name}"
-            names = wrapped(name, font(16, True), 280, writer)
+            names = wrapped(translate(name), font(16, True), 280, writer)
             notes = wrapped(entry["note"], font(15), 760, writer) if entry["note"] else []
             height = 76 + len(names)*23 + (len(notes)*22 + 14 if notes else 0)
             if used + height > 805 and pages[-1]:
@@ -168,7 +169,7 @@ def print_report(writer, record, snapshot=None):
                     base = y + 69 + len(names)*23
                     label(76, base, "Note", 15, teal, True)
                     for j, line in enumerate(notes):
-                        label(132, base+j*22, line, 15, muted)
+                        label(132, base+j*22, line, 15, muted, literal=True)
                 y += height
                 band(62, y-1, 876, 1, "#d6e3ea")
             if len(pages) == 1 and y <= 730:

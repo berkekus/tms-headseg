@@ -12,7 +12,7 @@ if standard:
     (target / "standard.marker").write_text("E5 fold 1")
 # Only runtime modules belong in either installer. Development tools stay in source.
 runtime_modules = (
-    "launch", "prototype", "physician_workspace", "workspace_store", "study_inference",
+    "launch", "localization", "turkish", "prototype", "physician_workspace", "workspace_store", "study_inference",
     "bundled_e5", "inference_runner", "time_estimates", "mesh_viewer", "model", "volume",
     "viewer", "visual_theme", "region_review", "review_geometry", "study_guide",
     "update_installer", "workbench_updates",

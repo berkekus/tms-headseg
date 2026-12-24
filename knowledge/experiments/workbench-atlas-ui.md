@@ -134,3 +134,9 @@ The public successor to 0.2.0 is 0.2.1. Earlier checks refer to internal builds 
 The new source launcher opens a study without authentication. The study library belongs to the OS profile. It starts in a separate database to avoid combining earlier users’ records. The [source-only development tool](../../tools/mri_prototype/technical.py) retains model comparison, functional overlays and batch processing. Standard selects bundled E5 even when development settings specify another model.
 
 On macOS, 155 Workbench tests passed. A stand-in inference process exercised the study workflow through result display. Both source entry points passed offscreen startup. Staged Trial and Standard checks and the frozen macOS Standard viewer and its .app bundle passed offscreen checks for the study window and absence of development modules. These checks do not establish E5 prediction quality, native rendering, installer operation or Windows execution.
+
+## Turkish interface
+
+Both windows expose the language menu beside Open. Switching updates the existing widgets and preserves the underlying study. A synthetic NIfTI check caught a separate issue where the home page stayed visible after loading. The viewer now selects the slice page when opening a study.
+
+On macOS, 160 Workbench tests passed and the CHARM launcher suite had 20 passes and one skip. Offscreen checks covered switching with an open MRI, contrast and slice position, dialog actions, atlas search, notes, model controls and preference persistence. The frozen Standard app passed the bundle smoke test with Turkish resources. These checks exclude native GPU rendering, Windows and installation. No release was published.

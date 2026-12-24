@@ -18,10 +18,11 @@ cd "$work"
 python "$src/stage.py" staged
 swift "$src/Installer.swift" "$version"
 cp "$src/../assets/Workbench.icns" .
+translations="$(python -c 'from PySide6.QtCore import QLibraryInfo as L; print(L.path(L.LibraryPath.TranslationsPath))')"
 python -m PyInstaller --windowed --onedir --name "$name" --icon Workbench.icns \
   --osx-bundle-identifier local.tms.workbench.trial \
   --paths staged --paths "$src" --paths "$tools" --paths "$tools/charm_gui" \
-  --add-data "$desktop/assets:assets" --add-data "$tools/brain_regions/data:brain_regions/data" \
+  --add-data "$translations/qtbase_tr.qm:." --add-data "$desktop/assets:assets" --add-data "$tools/brain_regions/data:brain_regions/data" \
   --hidden-import brain_regions.volume_regions --exclude-module tkinter \
   --exclude-module pytest --exclude-module IPython staged/launch.py
 app="dist/$name.app"

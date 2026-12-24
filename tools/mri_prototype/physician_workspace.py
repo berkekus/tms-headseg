@@ -4,6 +4,8 @@ from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 
+from localization import localize, set_ui, source_text, translate
+
 from PySide6.QtCore import QObject, QTimer, Qt
 from PySide6.QtWidgets import (
     QDialog, QFileDialog, QFrame, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem,
@@ -73,16 +75,16 @@ class PhysicianWorkspace(QObject):
         self.reconstruct_button = self.button("Create detailed head model…", self.create_head_model)
         self.build_button = self.button("Build 3D view", self.build, primary=True)
         experiment = window.inference.experiment
-        self.build_button.setToolTip(f"Build from the open T1 MRI using {experiment}.")
+        set_ui(self.build_button, f"Build from the open T1 MRI using {experiment}.", "toolTip")
         if experiment == "E5":
-            self.build_button.setText("Build 3D view · E5")
+            set_ui(self.build_button, "Build 3D view · E5")
         self.stop_button = self.button("Stop preparation", self.stop)
         self.review_button = self.button("View in 3D", lambda: window.tabs.setCurrentWidget(window.mesh_view), primary=True)
         self.window.mesh_view.save_point_button.setToolTip(
             "Save this point and note together with all added entries and the current view.")
         self.save_button = self.button("Save view…", self.save_view, primary=True)
         self.result_tools = QToolButton()
-        self.result_tools.setText("Review")
+        set_ui(self.result_tools, "Review")
         self.result_tools.setObjectName("importOptions")
         self.result_tools.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         tools_menu = QMenu(self.result_tools)
@@ -189,14 +191,14 @@ class PhysicianWorkspace(QObject):
         w.update_feedback_visibility()
         stage = 1 if running else 2 if result_open else 1 if opened else 0
         steps = ("1  Open MRI", "2  Prepare", "3  Review")
-        self.step_label.setText(" &nbsp; › &nbsp; ".join(
+        set_ui(self.step_label, " &nbsp; › &nbsp; ".join(
             f'<b style="color: #0f766e">{label}</b>' if index == stage else label
             for index, label in enumerate(steps)
         ))
         self.study_bar.setVisible(opened)
         self.back_button.setVisible(opened)
         w.tabs.tabBar().setVisible(opened)
-        self.study_label.setText(f"{self.display_name()} · {source_name(self.source_path)}" if self.source_path else "")
+        set_ui(self.study_label, f"{self.display_name()} · {source_name(self.source_path)}" if self.source_path else "")
         w.preview_stack.setCurrentWidget(w.slice_container if opened else self.home)
         for button in (self.open_button, self.studies_button, self.back_button, self.reconstruct_button, self.build_button):
             button.setEnabled(not w.busy)
@@ -210,7 +212,7 @@ class PhysicianWorkspace(QObject):
             if not w.charm.text() or not Path(w.charm.text()).is_file():
                 self.reconstruct_button.setEnabled(False)
                 reasons.append("Detailed head models need CHARM setup.")
-        self.setup_hint.setText(" ".join(reasons))
+        set_ui(self.setup_hint, " ".join(reasons))
         self.setup_hint.setVisible(bool(reasons))
         self.stop_button.setVisible(running)
         self.review_button.setVisible(result_open and not viewing_3d and not running)
@@ -225,8 +227,8 @@ class PhysicianWorkspace(QObject):
         self.export_action.setEnabled(w.export_source is not None)
         w.tabs.setTabEnabled(w.tabs.indexOf(w.mesh_view), result_open)
         if running:
-            text = (w.inference.metrics if w.inference.busy else w.elapsed.text())
-            w.activity_label.setText(("Building 3D view" if w.inference.busy else "Creating head model") + " · " + text)
+            text = (w.inference.metrics if w.inference.busy else source_text(w.elapsed))
+            set_ui(w.activity_label, ("Building 3D view" if w.inference.busy else "Creating head model") + " · " + text)
             w.notifications.setCurrentWidget(w.activity_banner)
 
     def allowed_path(self, path):
@@ -248,15 +250,15 @@ class PhysicianWorkspace(QObject):
         if self.result_id is None or w.head_model is None:
             return
         dirty = self.dirty()
-        self.save_button.setText(("Save view" if dirty else "Saved") if self.view_name else "Save view…")
+        set_ui(self.save_button, ("Save view" if dirty else "Saved") if self.view_name else "Save view…")
         self.save_button.setEnabled(not w.busy and (dirty or not self.view_name))
         suffix = f" · {self.view_name}" if self.view_name else ""
-        self.save_button.setToolTip("Save the camera, layers, MRI slices, all added points and notes" + suffix)
+        set_ui(self.save_button, "Save the camera, layers, MRI slices, all added points and notes" + suffix, "toolTip")
 
     def open_mri(self):
         if self.window.busy:
             return
-        path, _ = QFileDialog.getOpenFileName(self.window, "Open T1 MRI", "", MRI_FILTER)
+        path, _ = QFileDialog.getOpenFileName(self.window, translate("Open T1 MRI"), "", translate(MRI_FILTER))
         if path and self.confirm_leave():
             self.window.run_task(lambda: self.load_source(path), self.source_loaded,
                                  error_title="MRI could not be opened", recovery="Choose another T1 MRI.",
@@ -296,7 +298,7 @@ class PhysicianWorkspace(QObject):
         w.t1.clear()
         w.t2.clear()
         w.metadata.clear()
-        w.feedback.setText("Open a new MRI or return to a saved study.")
+        set_ui(w.feedback, "Open a new MRI or return to a saved study.")
         w.clear_task_error()
         self.refresh()
 
@@ -349,9 +351,9 @@ class PhysicianWorkspace(QObject):
         column.addWidget(t2_label)
 
         def choose_t2():
-            path, _ = QFileDialog.getOpenFileName(dialog, "Choose matching T2 MRI", "", MRI_FILTER)
-            if path and QMessageBox.question(dialog, "Confirm matching study",
-                    "Does this T2 MRI belong to the same study as the open T1?") == QMessageBox.StandardButton.Yes:
+            path, _ = QFileDialog.getOpenFileName(dialog, translate("Choose matching T2 MRI"), "", translate(MRI_FILTER))
+            if path and QMessageBox.question(dialog, translate("Confirm matching study"),
+                    translate("Does this T2 MRI belong to the same study as the open T1?")) == QMessageBox.StandardButton.Yes:
                 try:
                     selected = self.allowed_path(path)
                     if selected == self.source_path:
@@ -359,7 +361,7 @@ class PhysicianWorkspace(QObject):
                     t2[:] = [selected]
                     t2_label.setText(t2[0].name)
                 except STORE_ERRORS as error:
-                    QMessageBox.warning(dialog, "T2 unavailable", str(error))
+                    QMessageBox.warning(dialog, translate("T2 unavailable"), translate(str(error)))
 
         column.addWidget(self.button("Add or change T2…", choose_t2))
         actions = QHBoxLayout()
@@ -367,6 +369,7 @@ class PhysicianWorkspace(QObject):
         actions.addStretch(1)
         actions.addWidget(self.button("Create head model", dialog.accept, primary=True))
         column.addLayout(actions)
+        localize(dialog)
         if dialog.exec() != QDialog.DialogCode.Accepted or not self.confirm_leave():
             return
         try:
@@ -422,7 +425,7 @@ class PhysicianWorkspace(QObject):
     def open_head_model(self):
         if self.window.busy:
             return
-        folder = QFileDialog.getExistingDirectory(self.window, "Open existing head model")
+        folder = QFileDialog.getExistingDirectory(self.window, translate("Open existing head model"))
         if folder and self.confirm_leave():
             def read():
                 model = load_model(self.allowed_path(folder))
@@ -451,7 +454,7 @@ class PhysicianWorkspace(QObject):
             self.window.show_notice("error", "Studies unavailable", str(error))
             return
         if not studies:
-            QMessageBox.information(self.window, "Saved studies", "Open a T1 MRI or import a head model to start a study.")
+            QMessageBox.information(self.window, translate("Saved studies"), translate("Open a T1 MRI or import a head model to start a study."))
             return
         dialog = QDialog(self.window)
         dialog.setWindowTitle("Open saved study")
@@ -460,11 +463,12 @@ class PhysicianWorkspace(QObject):
         column.addWidget(QLabel("Choose one study to open its source MRI and saved result."))
         items = QListWidget()
         items.setWordWrap(True)
+        items.setProperty("literalText", True)
         for study in studies:
             kind = STUDY_KINDS.get(study["kind"], "Source MRI")
             view = f" · {study['active_view']}" if study["active_view"] else ""
             date = datetime.fromtimestamp(study["updated"]).strftime("%Y-%m-%d %H:%M")
-            items.addItem(QListWidgetItem(f"{source_name(study['source'])} · {kind}{view} · {date}"))
+            items.addItem(QListWidgetItem(f"{source_name(study['source'])} · {translate(kind)}{view} · {date}"))
         items.setCurrentRow(0)
         column.addWidget(items)
         actions = QHBoxLayout()
@@ -475,13 +479,14 @@ class PhysicianWorkspace(QObject):
         actions.addWidget(self.button("Open study", dialog.accept, primary=True))
         column.addLayout(actions)
         items.itemDoubleClicked.connect(dialog.accept)
+        localize(dialog)
         choice = dialog.exec()
         if not choice or items.currentRow() < 0:
             return
         study = studies[items.currentRow()]
         path = study["source"]
         if choice == 2 or not Path(path).is_file():
-            path, _ = QFileDialog.getOpenFileName(self.window, "Locate the original source MRI", "", MRI_FILTER)
+            path, _ = QFileDialog.getOpenFileName(self.window, translate("Locate the original source MRI"), "", translate(MRI_FILTER))
         if path and self.confirm_leave():
             self.open_record(study["id"], path)
 
@@ -604,7 +609,7 @@ class PhysicianWorkspace(QObject):
             return False
         name = self.view_name
         if new or not name:
-            name, accepted = QInputDialog.getText(self.window, "Save view and anatomy review", "View name")
+            name, accepted = QInputDialog.getText(self.window, translate("Save view and anatomy review"), translate("View name"))
             if not accepted:
                 return False
         try:
@@ -648,6 +653,7 @@ class PhysicianWorkspace(QObject):
         for button in (stay, discard, save):
             actions.addWidget(button)
         layout.addLayout(actions)
+        localize(dialog)
         dialog.ensurePolished()
         for button in (stay, discard, save):
             button.ensurePolished()
@@ -664,11 +670,13 @@ class PhysicianWorkspace(QObject):
         self.views_menu.clear()
         for name in self.saved_views:
             action = self.views_menu.addAction(name)
+            action.setProperty("literalText", True)
             action.setCheckable(True)
             action.setChecked(name == self.view_name)
             action.triggered.connect(lambda checked=False, view=name: self.reopen_view(view))
         self.views_menu.addSeparator()
         self.views_menu.addAction("Save as new view…", lambda: self.save_view(new=True))
+        localize(self.views_menu)
 
     def reopen_view(self, view):
         if not self.window.busy and self.confirm_leave():
@@ -688,6 +696,7 @@ class PhysicianWorkspace(QObject):
             action.setCheckable(True)
             action.setChecked(result["id"] == self.result_id)
             action.triggered.connect(lambda checked=False, key=result["id"]: self.open_other_result(key))
+        localize(self.results_menu)
 
     def open_other_result(self, result):
         if result != self.result_id and not self.window.busy and self.confirm_leave():

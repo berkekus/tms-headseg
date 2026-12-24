@@ -5,6 +5,8 @@ from pathlib import Path
 import sys
 import time
 
+from localization import item_source, set_item_text, set_ui, translate
+
 from PySide6.QtCore import QTimer, Qt, QUrl, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QFileDialog, QFormLayout,
@@ -153,9 +155,9 @@ class BatchPanel(QWidget):
         button = QPushButton("Browse…")
         def choose():
             if folder:
-                path = QFileDialog.getExistingDirectory(self, label, field.text() or str(Path.home()))
+                path = QFileDialog.getExistingDirectory(self, translate(label), field.text() or str(Path.home()))
             else:
-                path, _ = QFileDialog.getOpenFileName(self, label, field.text() or str(Path.home()))
+                path, _ = QFileDialog.getOpenFileName(self, translate(label), field.text() or str(Path.home()))
             if path:
                 field.setText(path)
         button.clicked.connect(choose)
@@ -199,7 +201,7 @@ class BatchPanel(QWidget):
         if self.busy:
             return
         self.showing_check = False
-        self.status.setText("Monitoring only. This window does not own or cancel external runs.")
+        set_ui(self.status, "Monitoring only. This window does not own or cancel external runs.")
         self.show_setup(False)
         self.timer.start()
         self.refresh()
@@ -235,8 +237,8 @@ class BatchPanel(QWidget):
                 # Stable list items avoid Qt's macOS table-accessibility crash.
                 item = self.table.item(i)
                 value = "  ·  ".join(values)
-                if item.text() != value:
-                    item.setText(value)
+                if item_source(item) != value:
+                    set_item_text(item, value)
             active = next((i for i, c in enumerate(cases) if c['state'] in ('running', 'external / unconfirmed')), None)
             selected = active if self.follow.isChecked() and active is not None else max(0, previous)
             self.table.setCurrentRow(min(selected, len(cases) - 1))
@@ -248,9 +250,9 @@ class BatchPanel(QWidget):
             if self.busy and not self.runner.job.dry_run:
                 seconds = int(time.monotonic() - self.runner.started_at)
                 elapsed = f" · batch elapsed {seconds // 60:02d}:{seconds % 60:02d}"
-            self.summary.setText(f"{self.owner.currentText()} · {done} / {len(cases)} completed · {pending} pending · {failed} need review{elapsed} · visual QC remains separate")
+            set_ui(self.summary, f"{self.owner.currentText()} · {done} / {len(cases)} completed · {pending} pending · {failed} need review{elapsed} · visual QC remains separate")
             estimate = queued_batch_estimate(cases)
-            self.estimate.setText(f"Queued cases: about {duration(estimate['seconds'])} · based on {estimate['samples']} completed cases. The active case is excluded; case sizes vary."
+            set_ui(self.estimate, f"Queued cases: about {duration(estimate['seconds'])} · based on {estimate['samples']} completed cases. The active case is excluded; case sizes vary."
                                   if estimate else "Queued time estimate: need at least two completed cases in this batch. No reliable estimate for the active case yet.")
             self.progress.setRange(0, len(cases))
             self.progress.setValue(done)
@@ -259,7 +261,7 @@ class BatchPanel(QWidget):
             if changed:
                 self.busy_changed.emit()
         except (OSError, ValueError) as error:
-            self.status.setText("Cannot read batch status: " + str(error))
+            set_ui(self.status, "Cannot read batch status: " + str(error))
 
     def show_log(self):
         index = self.table.currentRow()
@@ -277,7 +279,7 @@ class BatchPanel(QWidget):
             self.logs.verticalScrollBar().setValue(self.logs.verticalScrollBar().maximum())
         age = f" · last log update {max(0, int(time.time() - modified))}s ago" if modified else ""
         elapsed = f" · elapsed {max(0, int((datetime.now().astimezone() - started).total_seconds())) // 60} min" if started and case['state'] != 'completed' else ""
-        self.stage.setText(f"{case['subject']} · {stage}{elapsed}{age}")
+        set_ui(self.stage, f"{case['subject']} · {stage}{elapsed}{age}")
         self.report_button.setEnabled(case['state'] == 'completed' and (case['model'] / 'charm_report.html').is_file())
 
     def start(self, dry_run=False):
@@ -290,7 +292,7 @@ class BatchPanel(QWidget):
             runner = BatchRunner(job)
             runner.start()
         except (OSError, ValueError) as error:
-            self.status.setText("Cannot start batch: " + str(error))
+            set_ui(self.status, "Cannot start batch: " + str(error))
             self.notice.emit("error", "Batch could not start", self.status.text())
             return
         if self.runner is not None:
@@ -301,7 +303,7 @@ class BatchPanel(QWidget):
         self.owned_running = True
         self.external_active = False
         self.console = ""
-        self.status.setText("Checking inputs only; no CHARM reconstruction starts." if dry_run else "Batch running sequentially. Recorded completions are rechecked and skipped; inspect reports for QC.")
+        set_ui(self.status, "Checking inputs only; no CHARM reconstruction starts." if dry_run else "Batch running sequentially. Recorded completions are rechecked and skipped; inspect reports for QC.")
         self.timer.start()
         self.refresh()
         self.set_available(self.available)
@@ -322,11 +324,11 @@ class BatchPanel(QWidget):
                 self.owned_running = False
                 if runner.job.dry_run:
                     self.preflight_key = runner.job.key() if runner.complete else None
-                    self.status.setText("Input check passed. Start remaining cases when the pilot and its QC are accepted." if runner.complete else "Input check failed. Inspect the log and fix the inputs before starting.")
+                    set_ui(self.status, "Input check passed. Start remaining cases when the pilot and its QC are accepted." if runner.complete else "Input check failed. Inspect the log and fix the inputs before starting.")
                     self.logs.setPlainText(self.console)
                 else:
                     message = "Batch cancelled; partial files remain." if runner.cancelled else "Batch complete; inspect reports and fill in the QC sheet." if runner.complete else "Batch failed or incomplete. Inspect logs and records before resuming."
-                    self.status.setText(message)
+                    set_ui(self.status, message)
                     QApplication.alert(self.window(), 0)
                 self.refresh()
                 if runner.job.dry_run:
@@ -342,8 +344,8 @@ class BatchPanel(QWidget):
     def confirm_cancel(self):
         if not self.busy:
             return
-        answer = QMessageBox.question(self, "Stop this CHARM batch?",
-            "Stop this window's batch and its child processes? Partial outputs and logs will remain.",
+        answer = QMessageBox.question(self, translate("Stop this CHARM batch?"),
+            translate("Stop this window's batch and its child processes? Partial outputs and logs will remain."),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
         if answer == QMessageBox.StandardButton.Yes and self.busy:
             self.cancel()
@@ -352,7 +354,7 @@ class BatchPanel(QWidget):
         if self.busy:
             self.runner.cancel()
             self.cancel_button.setEnabled(False)
-            self.status.setText("Stopping this owned batch and its child processes. Partial outputs are preserved.")
+            set_ui(self.status, "Stopping this owned batch and its child processes. Partial outputs are preserved.")
 
     def open_report(self):
         index = self.table.currentRow()

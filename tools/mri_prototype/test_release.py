@@ -21,7 +21,7 @@ class ReleaseTests(unittest.TestCase):
                 stage = Path(directory) / "staged"
                 subprocess.run([sys.executable, PACKAGING / "macos/stage.py", stage, *options], check=True)
                 modules = {path.stem for path in stage.glob("*.py")}
-                self.assertTrue({"prototype", "study_inference", "physician_workspace"} <= modules)
+                self.assertTrue({"prototype", "study_inference", "physician_workspace", "localization", "turkish"} <= modules)
                 self.assertFalse(modules & {"technical", "inference_panel", "batch_panel", "batch_runner",
                                             "workspace_login", "remembered_session", "check_3d", "check_inference"})
                 self.assertEqual((stage / "standard.marker").exists(), bool(options))
