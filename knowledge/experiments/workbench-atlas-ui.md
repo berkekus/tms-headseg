@@ -160,3 +160,9 @@ A controlled single-layer check used separate Python processes with four threads
 A full local rerun used the same T1 as the successful earlier run, fold 1, CPU, four threads and no mirroring. The 27-tile run completed in 124.5 s including startup and reporting. Reported prediction time was 106.7 s versus 249.2 s previously. The new worker peaked at 5.94 GiB (macOS child ru_maxrss). The earlier Activity Monitor reading of 17.94 GB is a snapshot using a different metric. There is no comparable full-run baseline peak. Tissue labels, regional labels and model-space predictions had identical affines and zero differing voxels. Temporary rerun outputs were removed.
 
 The 40 inference and report tests and 161 Workbench tests passed. This single scan does not establish performance on other scans, Windows, or a 16 GB computer. The installer has not been rebuilt for this change.
+
+## Standard 0.3.0 installer checks
+
+[Build 51532719418](https://github.com/berkekus/tms-headseg/actions/runs/51532719418) at 3740184 produced the Apple Silicon DMG and Windows x64 EXE with SHA-256 files. Both jobs passed update tests, E5 model loading and viewer startup checks. The macOS job verified the DMG and checked the app on the mounted image. The Windows job installed the EXE, verified restart from the installed location and repeated startup checks. The separate local source run after the memory change completed in 111 s.
+
+These are test artifacts with 14-day retention. No public release or signed in-app update was published. The installer checks did not run a full MRI prediction on Windows. The new study database starts empty on upgrade. Previous files remain in place and are not imported automatically.

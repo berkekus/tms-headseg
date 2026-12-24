@@ -2,6 +2,8 @@
 
 ## 2026-12-24
 
+- Built [Standard 0.3.0 test installers](experiments/workbench-atlas-ui.md#standard-030-installer-checks) on Apple Silicon and Windows x64. Both jobs passed.
+
 - Reduced E5 convolution memory on CPUs without oneDNN. The [local comparison](experiments/workbench-atlas-ui.md#e5-cpu-memory-check) found identical label volumes on one scan.
 
 - Added [segmentation progress](experiments/workbench-atlas-ui.md#segmentation-progress) to the study viewer, including sequential E5 output.
